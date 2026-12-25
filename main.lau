@@ -1,0 +1,4866 @@
+local env = (typeof(getgenv) == "function" and getgenv()) or _G
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+if not player then
+	player = Players.PlayerAdded:Wait()
+end
+
+local function getGuiParent()
+	local pgOk, pgRes = pcall(function()
+		return player:FindFirstChildOfClass("PlayerGui") or player:WaitForChild("PlayerGui", 6)
+	end)
+	if pgOk and pgRes then
+		return pgRes
+	end
+
+	local okCore = pcall(function()
+		local f = Instance.new("Folder")
+		f.Name = "_EvGuiCheck"
+		f.Parent = CoreGui
+		f:Destroy()
+	end)
+	if okCore then
+		return CoreGui
+	end
+
+	local okHu, huRes = pcall(function()
+		return gethui and gethui()
+	end)
+	if okHu and huRes then
+		return huRes
+	end
+
+	return player:WaitForChild("PlayerGui")
+end
+
+local parentGui = getGuiParent()
+
+if typeof(env._EntelnalVoidCleanup) == "function" then
+	pcall(env._EntelnalVoidCleanup)
+end
+
+local oldGui = parentGui:FindFirstChild("EntelnalVoidGui")
+if oldGui then
+	oldGui:Destroy()
+end
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "EntelnalVoidGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder = 9999
+screenGui.Parent = parentGui
+
+local connections = {}
+local function trackConn(conn)
+	table.insert(connections, conn)
+	return conn
+end
+
+local realNick = player and player.DisplayName or "Gracz"
+local realHandle = player and ("@" .. player.Name) or "@gracz"
+local scriptStartClock = os.clock()
+
+local DEFAULT_GUI_GREEN = Color3.fromRGB(92, 204, 112)
+local DEFAULT_TEXT_RED = Color3.fromRGB(232, 86, 86)
+local DEFAULT_SLIDER_BLUE = Color3.fromRGB(78, 142, 224)
+local DEFAULT_TOGGLE_LIGHT_GREEN = Color3.fromRGB(123, 237, 159)
+
+local STATE = {
+	Lang = "en",
+	Accent = DEFAULT_GUI_GREEN,
+	BaseAccent = DEFAULT_GUI_GREEN,
+	AccentBrightness = 0, -- -0.80 .. +0.80
+	AccentMixColor = Color3.fromRGB(78, 142, 224),
+	AccentMixAmount = 0, -- 0.00 .. 1.00
+	SliderColor = DEFAULT_SLIDER_BLUE,
+	ToggleColor = DEFAULT_TOGGLE_LIGHT_GREEN,
+	TextColor = DEFAULT_TEXT_RED,
+	ClockColor = DEFAULT_TEXT_RED,
+	ClockStyle = "Normal",
+	NotifBgColor = Color3.fromRGB(24, 28, 36),
+	NotifTextColor = DEFAULT_TEXT_RED,
+	NotifAnimStyle = "SlideFade",
+	NotifDuration = 1.50,
+	NotifHeight = 76,
+	NotifEdgeMargin = 20,
+	NotifSideH = "Right",
+	NotifSideV = "Bottom",
+	CustomSoundId = "",
+	CustomSoundTargets = {
+		notif = true,
+		toggle = false,
+		button = false,
+		all = false,
+	},
+	MuteNotif = false,
+	MuteToggle = false,
+	MuteButton = false,
+	MuteAll = false,
+	AutoLoadSaved = false,
+	Font = Enum.Font.GothamBold,
+	GhostMode = false,
+	TransparencyVal = 0.12,
+	ToggleKey = Enum.KeyCode.RightShift,
+	AnimDuration = 0.35,
+	EntVoidShape = "Rounded",
+	BlurNick = false,
+	CustomNick = "",
+	ShowcaseOpen = false,
+	RigMode = "R15",
+	IsOpen = true,
+	IsMaximized = false,
+	MiniBadgeMode = false,
+	Unloaded = false,
+}
+
+env._EntVoidSavedConfig = env._EntVoidSavedConfig or nil
+env._EntVoidDeletedConfig = env._EntVoidDeletedConfig or nil
+
+-- 35 kolorow GUI (bez 15 kolorow z poprzedniej listy 50)
+local PALETTE_35 = {
+	{ col = Color3.fromRGB(92, 204, 112), name = "zielony" },
+	{ col = Color3.fromRGB(82, 175, 130), name = "szmaragdowy" },
+	{ col = Color3.fromRGB(64, 168, 178), name = "morski" },
+	{ col = Color3.fromRGB(78, 142, 224), name = "niebieski" },
+	{ col = Color3.fromRGB(112, 118, 235), name = "indygo" },
+	{ col = Color3.fromRGB(154, 102, 235), name = "fioletowy" },
+	{ col = Color3.fromRGB(198, 96, 212), name = "lawendowy" },
+	{ col = Color3.fromRGB(228, 92, 152), name = "rozowy" },
+	{ col = Color3.fromRGB(232, 86, 86), name = "czerwony" },
+	{ col = Color3.fromRGB(236, 126, 72), name = "pomaranczowy" },
+	{ col = Color3.fromRGB(238, 206, 68), name = "zolty" },
+	{ col = Color3.fromRGB(218, 206, 76), name = "oliwkowo-zolty" },
+	{ col = Color3.fromRGB(168, 214, 86), name = "limonkowy" },
+	{ col = Color3.fromRGB(115, 165, 105), name = "lesny zielony" },
+	{ col = Color3.fromRGB(58, 196, 164), name = "turkusowy" },
+	{ col = Color3.fromRGB(56, 152, 208), name = "blekitny" },
+	{ col = Color3.fromRGB(84, 112, 206), name = "chabrowy" },
+	{ col = Color3.fromRGB(126, 88, 204), name = "wrzosowy" },
+	{ col = Color3.fromRGB(172, 78, 190), name = "purpurowy" },
+	{ col = Color3.fromRGB(212, 74, 136), name = "malinowy" },
+	{ col = Color3.fromRGB(212, 68, 76), name = "karminowy" },
+	{ col = Color3.fromRGB(214, 106, 62), name = "rdzawy" },
+	{ col = Color3.fromRGB(214, 152, 58), name = "miodowy" },
+	{ col = Color3.fromRGB(186, 184, 72), name = "musztardowy" },
+	{ col = Color3.fromRGB(142, 186, 82), name = "pistacjowy" },
+	{ col = Color3.fromRGB(130, 148, 168), name = "stalowy" },
+	{ col = Color3.fromRGB(148, 134, 178), name = "popielaty" },
+	{ col = Color3.fromRGB(178, 132, 152), name = "pudrowy" },
+	{ col = Color3.fromRGB(186, 158, 124), name = "piaskowy" },
+	{ col = Color3.fromRGB(122, 176, 152), name = "mietowy" },
+	{ col = Color3.fromRGB(255, 107, 107), name = "koralowy" },
+	{ col = Color3.fromRGB(255, 159, 67), name = "bursztynowy" },
+	{ col = Color3.fromRGB(72, 219, 251), name = "cyjanowy" },
+	{ col = Color3.fromRGB(29, 209, 161), name = "nefrytowy" },
+	{ col = Color3.fromRGB(108, 92, 231), name = "blawatkowy" },
+}
+
+local FONTS_14 = {
+	{ name = "GothamBold", font = Enum.Font.GothamBold },
+	{ name = "Gotham", font = Enum.Font.Gotham },
+	{ name = "FredokaOne", font = Enum.Font.FredokaOne },
+	{ name = "SourceSansBold", font = Enum.Font.SourceSansBold },
+	{ name = "RobotoMono", font = Enum.Font.RobotoMono },
+	{ name = "PermanentMarker", font = Enum.Font.PermanentMarker },
+	{ name = "Arcade", font = Enum.Font.Arcade },
+	{ name = "Bangers", font = Enum.Font.Bangers },
+	{ name = "Creepster", font = Enum.Font.Creepster },
+	{ name = "Oswald", font = Enum.Font.Oswald },
+	{ name = "Ubuntu", font = Enum.Font.Ubuntu },
+	{ name = "SpecialElite", font = Enum.Font.SpecialElite },
+	{ name = "LuckiestGuy", font = Enum.Font.LuckiestGuy },
+	{ name = "SciFi", font = Enum.Font.SciFi },
+}
+
+local TEXT_COLORS_12 = {
+	{ col = Color3.fromRGB(232, 86, 86), name = "czerwony" },
+	{ col = Color3.fromRGB(241, 245, 239), name = "kremowo-bialy" },
+	{ col = Color3.fromRGB(255, 255, 255), name = "czysty bialy" },
+	{ col = Color3.fromRGB(123, 237, 159), name = "zielono jasny" },
+	{ col = Color3.fromRGB(78, 142, 224), name = "niebieski" },
+	{ col = Color3.fromRGB(220, 195, 255), name = "liliowy" },
+	{ col = Color3.fromRGB(255, 205, 225), name = "rozany" },
+	{ col = Color3.fromRGB(255, 235, 165), name = "jasnozółty" },
+	{ col = Color3.fromRGB(175, 250, 240), name = "wodny" },
+	{ col = Color3.fromRGB(255, 210, 175), name = "morelowy" },
+	{ col = Color3.fromRGB(205, 215, 230), name = "lodowy" },
+	{ col = Color3.fromRGB(215, 245, 165), name = "cytrynowo-zielony" },
+}
+
+local NOTIF_WALL_COLORS = {
+	{ col = Color3.fromRGB(24, 28, 36), name = "ciemny grafit" },
+	{ col = Color3.fromRGB(18, 34, 58), name = "gleboki granat" },
+	{ col = Color3.fromRGB(58, 48, 16), name = "ciemny zolty" },
+	{ col = Color3.fromRGB(20, 50, 36), name = "ciemna zielen" },
+	{ col = Color3.fromRGB(56, 22, 32), name = "ciemne bordo" },
+	{ col = Color3.fromRGB(44, 24, 62), name = "ciemny fiolet" },
+	{ col = Color3.fromRGB(62, 36, 18), name = "ciemny braz" },
+	{ col = Color3.fromRGB(245, 245, 240), name = "jasny krem" },
+}
+
+local LANGUAGES = {
+	{ code = "pl", flag = "[PL]", name = "Polski" },
+	{ code = "en", flag = "[EN]", name = "English" },
+	{ code = "de", flag = "[DE]", name = "Deutsch" },
+	{ code = "fr", flag = "[FR]", name = "Francais" },
+	{ code = "es", flag = "[ES]", name = "Espanol" },
+	{ code = "it", flag = "[IT]", name = "Italiano" },
+	{ code = "pt", flag = "[PT]", name = "Portugues" },
+	{ code = "nl", flag = "[NL]", name = "Nederlands" },
+	{ code = "cs", flag = "[CS]", name = "Cestina" },
+	{ code = "sk", flag = "[SK]", name = "Slovencina" },
+	{ code = "uk", flag = "[UK]", name = "Ukrainska" },
+	{ code = "sv", flag = "[SV]", name = "Svenska" },
+	{ code = "no", flag = "[NO]", name = "Norsk" },
+	{ code = "ja", flag = "[JA]", name = "Japanese" },
+	{ code = "ko", flag = "[KO]", name = "Korean" },
+	{ code = "fi", flag = "[FI]", name = "Suomi" },
+	{ code = "hu", flag = "[HU]", name = "Magyar" },
+	{ code = "ro", flag = "[RO]", name = "Romana" },
+}
+
+local TRANSLATIONS = {
+	pl = {
+		forestSub = "99 nocy w lesie",
+		searchPlaceholder = "Szukaj...",
+		settingsBtn = "Ust",
+		settingsHeader = "Ustawienia skryptu",
+		homeTip = "Kliknij karte profilu na dole po lewej, aby otworzyc podglad postaci 3D. Prawy klik na kolorze GUI otwiera edytor jasnosci i mieszania.",
+		clockSection = "Zegar czasu odpalenia (5 stylow)",
+		clockColorSection = "Kolor zegara (12 kolorow)",
+		clockNormal = "Normalny",
+		clockSolar = "Sloneczny",
+		clockSand = "Piaskowy",
+		clockPulse = "Puls",
+		clockMinimal = "Minimal",
+		colorSection = "Kolor calego GUI (35 kolorow, PPM = jasnosc/mieszanie)",
+		rmbTitle = "Edytor koloru (PPM)",
+		rmbBrightLbl = "Jasny / Ciemny",
+		rmbMixLbl = "Mieszanie z innym kolorem",
+		rmbApplyBtn = "Zastosuj",
+		rmbResetBtn = "Reset",
+		sliderColSection = "Kolor suwakow",
+		toggleColSection = "Kolor przelacznikow (toggle)",
+		shapeSection = "Ksztalt malego prostokata ENTVOID (6 ksztaltow)",
+		shapeRounded = "Zaokraglony",
+		shapeSquare = "Prostokat",
+		shapePill = "Pigulka",
+		shapeBevel = "Sciety",
+		shapeCard = "Karta",
+		shapeCompact = "Kompakt",
+		langSection = "Jezyk interfejsu (18 jezykow)",
+		ghostToggle = "Przenikalny skrypt",
+		transpLabel = "Poziom przezroczystosci",
+		keybindLabel = "Klawisz otwierania/zamykania",
+		keybindHint = "Kliknij i wcisnij klawisz (bez myszy)",
+		keybindWaiting = "Wcisnij klawisz...",
+		blurToggle = "Zamazanie nicku w grze",
+		nickChangeSection = "Zmiana nicku w grze",
+		nickPlaceholder = "Wpisz nowy nick...",
+		nickApplyBtn = "Zmien nick",
+		nickResetBtn = "Przywroc",
+		unloadBtn = "Rozladuj skrypt EV",
+		fontSection = "Czcionka (14 stylow)",
+		textColSection = "Kolor liter (12 kolorow)",
+		notifSection = "Komunikaty: scianki, litery, czas, pozycja i 4 animacje",
+		notifWallLbl = "Kolor scianek komunikatu",
+		notifTextLbl = "Kolor liter komunikatu",
+		notifDurLbl = "Czas pojawiania sie powiadomien (0.01s - 6.70s)",
+		notifHeightLbl = "Wysokosc powiadomien (48px - 160px)",
+		notifMarginLbl = "Odleglosc od ekranu (0px - 180px)",
+		sideRight = "Po prawej",
+		sideLeft = "Po lewej",
+		sideBottom = "Od dolu",
+		sideTop = "Od gory",
+		notifAnimLbl = "Sposob animacji powiadomien (4 style)",
+		animSlideFade = "Wysuw + zanik",
+		animPopFade = "Skok + zanik",
+		animDropFade = "Zjazd + zanik",
+		animSoftFade = "Plynny zanik",
+		soundSection = "Dzwieki i wyciszenie (Powiadomienia / Toggle / Przyciski / ALL)",
+		muteNotifLbl = "Wycisz powiadomienia",
+		muteToggleLbl = "Wycisz toggle",
+		muteBtnLbl = "Wycisz przyciski",
+		muteAllLbl = "Wycisz ALL (wszystko)",
+		customSoundSection = "Wlasny dzwiek (ID / asset) i wybor gdzie dziala",
+		customSoundPlaceholder = "Wklej ID lub rbxassetid://...",
+		customSoundApply = "Ustaw dzwiek",
+		targetNotif = "Powiadomienia",
+		targetToggle = "Toggle",
+		targetBtn = "Przyciski",
+		targetAll = "ALL",
+		saveSection = "Zapisy ustawien (Auto-odpalanie + 4 akcje)",
+		autoLoadToggle = "Samodzielnie odpalaj zapis przy starcie",
+		btnSaveCfg = "1. Zapisz ustawienia",
+		btnRunCfg = "2. Odpal zapis",
+		btnDelCfg = "3. Usun zapis",
+		btnRestoreCfg = "4. Przywroc (10 min)",
+		animSpeedLabel = "Czas otwierania/zamykania (0.25s - 5.55s)",
+		profilePrefix = "Profil : ",
+		modeLine = "Tryb : Czyste GUI + podglad",
+		showcaseTitle = "Entelnal Void — Best script — 99 nocy w lesie",
+		toastGuiColor = "Kolor GUI zostal zmieniony na: %s.",
+		toastGuiEdited = "Zaktualizowano kolor GUI (jasnosc %+d%%, mieszanie %d%%).",
+		toastClockStyle = "Styl zegara ustawiono na: %s.",
+		toastClockColor = "Kolor zegara zmieniono na: %s.",
+		toastSliderColor = "Kolor suwakow ustawiono na: %s.",
+		toastToggleColor = "Kolor przelacznikow zmieniono na: %s.",
+		toastShape = "Ksztalt prostokata ENTVOID zmieniono na: %s.",
+		toastBlurOn = "Zamazanie nicku w grze zostalo wlaczone.",
+		toastBlurOff = "Zamazanie nicku w grze zostalo wylaczone.",
+		toastNickSet = "Falszywy nick zostal zastosowany (%s).",
+		toastNickOff = "Falszywy nick zostal wylaczony.",
+		toastLang = "Jezyk interfejsu zmieniono na: %s.",
+		toastGhostOn = "Tryb przenikalnego skryptu zostal wlaczony.",
+		toastGhostOff = "Tryb przenikalnego skryptu zostal wylaczony.",
+		toastTransp = "Przezroczystosc GUI ustawiono na %.2f.",
+		toastAnimDur = "Czas animacji otwierania/zamykania: %.2fs.",
+		toastFont = "Zmieniono czcionke na: %s.",
+		toastTextColor = "Kolor liter interfejsu zmieniono na: %s.",
+		toastNotifWall = "Kolor scianek komunikatow zmieniono na: %s.",
+		toastNotifText = "Kolor liter komunikatow zmieniono na: %s.",
+		toastNotifDur = "Czas pojawiania sie powiadomien: %.2fs.",
+		toastNotifHeight = "Wysokosc powiadomien ustawiono na %dpx.",
+		toastNotifMargin = "Odleglosc powiadomien od ekranu: %dpx.",
+		toastNotifSide = "Pozycja powiadomien zmieniona na: %s.",
+		toastNotifAnim = "Animacja powiadomien zmieniona na: %s.",
+		toastMute = "Zmieniono stan wyciszenia: %s.",
+		toastCustomSoundSet = "Zapisano wlasny dzwiek (%s).",
+		toastCustomSoundCleared = "Wyczyszczono wlasny dzwiek — przywrocono domyslny.",
+		toastTargetChanged = "Zmieniono cel wlasnego dzwieku: %s.",
+		toastAutoLoadOn = "Wlaczono samodzielne odpalanie zapisu przy starcie.",
+		toastAutoLoadOff = "Wylaczono samodzielne odpalanie zapisu przy starcie.",
+		toastCfgSaved = "Automatycznie zapisano twoje ustawienia skryptu.",
+		toastCfgLoaded = "Odpalono twoj zapis skryptu.",
+		toastCfgNoSave = "Brak zapisanych ustawien skryptu.",
+		toastCfgDeleted = "Usunieto zapis (mozesz go przywrocic przez 10 min).",
+		toastCfgRestored = "Przywrocono usuniety zapis z ostatnich 10 minut.",
+		toastCfgExpired = "Brak usunietego zapisu z ostatnich 10 minut.",
+		toastPanelClosed = "Panel entelnal void jest zamkniety — aby go otworzyc kliknij %s.",
+		toastPanelOpened = "Okno skryptu Entelnal Void zostalo otwarte.",
+		toastMiniOn = "Zminimalizowano panel do prostokata ENTVOID.",
+		toastMiniOff = "Przywrocono pelne okno z prostokata ENTVOID.",
+		toastMaxOn = "Rozszerzono okno skryptu na pelny ekran.",
+		toastMaxOff = "Przywrocono standardowy rozmiar okna skryptu.",
+		toastKeySet = "Nowy klawisz skrotu to: %s.",
+		toastRigSet = "Przelaczono podglad 3D na tryb %s.",
+		toastShowcaseOpen = "Otwarto podglad 3D postaci w oknie Entelnal Void.",
+		toastShowcaseClose = "Zamknieto podglad 3D postaci.",
+		toastReady = "Skrypt Entelnal Void jest gotowy do dzialania.",
+	},
+	en = {
+		forestSub = "99 nights in the forest",
+		searchPlaceholder = "Search...",
+		settingsBtn = "Set",
+		settingsHeader = "Script Settings",
+		homeTip = "Click the profile card at the bottom left to open the 3D character preview. Right-click a GUI color to adjust brightness or mix colors.",
+		clockSection = "Uptime Clock (5 styles)",
+		clockColorSection = "Clock Color (12 colors)",
+		clockNormal = "Normal",
+		clockSolar = "Solar",
+		clockSand = "Sand",
+		clockPulse = "Pulse",
+		clockMinimal = "Minimal",
+		colorSection = "Full GUI Color (35 colors, RMB = brightness/mix)",
+		rmbTitle = "Color Editor (RMB)",
+		rmbBrightLbl = "Bright / Dark",
+		rmbMixLbl = "Mix with another color",
+		rmbApplyBtn = "Apply",
+		rmbResetBtn = "Reset",
+		sliderColSection = "Slider Color",
+		toggleColSection = "Toggle Color",
+		shapeSection = "ENTVOID Mini Rectangle Shape (6 shapes)",
+		shapeRounded = "Rounded",
+		shapeSquare = "Square",
+		shapePill = "Pill",
+		shapeBevel = "Bevel",
+		shapeCard = "Card",
+		shapeCompact = "Compact",
+		langSection = "Interface Language (18 languages)",
+		ghostToggle = "Passthrough Script",
+		transpLabel = "Transparency Level",
+		keybindLabel = "Open/Close Keybind",
+		keybindHint = "Click and press a key (mouse blocked)",
+		keybindWaiting = "Press a key...",
+		blurToggle = "Blur In-Game Nickname",
+		nickChangeSection = "Change In-Game Nickname",
+		nickPlaceholder = "Type new nickname...",
+		nickApplyBtn = "Set Nick",
+		nickResetBtn = "Reset",
+		unloadBtn = "Unload Script EV",
+		fontSection = "Font (14 styles)",
+		textColSection = "Letter Color (12 colors)",
+		notifSection = "Alerts: Wall, Text, Time, Position & 4 Animations",
+		notifWallLbl = "Alert Wall Color",
+		notifTextLbl = "Alert Letter Color",
+		notifDurLbl = "Alert Duration (0.01s - 6.70s)",
+		notifHeightLbl = "Alert Height (48px - 160px)",
+		notifMarginLbl = "Screen Edge Distance (0px - 180px)",
+		sideRight = "Right side",
+		sideLeft = "Left side",
+		sideBottom = "From bottom",
+		sideTop = "From top",
+		notifAnimLbl = "Alert Animation Style (4 styles)",
+		animSlideFade = "Slide + fade",
+		animPopFade = "Pop + fade",
+		animDropFade = "Drop + fade",
+		animSoftFade = "Soft fade",
+		soundSection = "Sounds & Mute (Alerts / Toggle / Buttons / ALL)",
+		muteNotifLbl = "Mute alerts",
+		muteToggleLbl = "Mute toggle",
+		muteBtnLbl = "Mute buttons",
+		muteAllLbl = "Mute ALL",
+		customSoundSection = "Custom Sound (ID / asset) & Target Selection",
+		customSoundPlaceholder = "Paste ID or rbxassetid://...",
+		customSoundApply = "Set Sound",
+		targetNotif = "Alerts",
+		targetToggle = "Toggle",
+		targetBtn = "Buttons",
+		targetAll = "ALL",
+		saveSection = "Config Saves (Auto-run + 4 actions)",
+		autoLoadToggle = "Auto-run saved config on launch",
+		btnSaveCfg = "1. Save Config",
+		btnRunCfg = "2. Run Save",
+		btnDelCfg = "3. Delete Save",
+		btnRestoreCfg = "4. Restore (10m)",
+		animSpeedLabel = "Open/Close Time (0.25s - 5.55s)",
+		profilePrefix = "Profile : ",
+		modeLine = "Mode : Clean GUI + Preview",
+		showcaseTitle = "Entelnal Void — Best script — 99 nights in the forest",
+		toastGuiColor = "GUI color changed to: %s.",
+		toastGuiEdited = "Updated GUI color (brightness %+d%%, mix %d%%).",
+		toastClockStyle = "Clock style set to: %s.",
+		toastClockColor = "Clock color changed to: %s.",
+		toastSliderColor = "Slider color set to: %s.",
+		toastToggleColor = "Toggle color changed to: %s.",
+		toastShape = "ENTVOID shape changed to: %s.",
+		toastBlurOn = "In-game nickname blur enabled.",
+		toastBlurOff = "In-game nickname blur disabled.",
+		toastNickSet = "Fake nickname applied (%s).",
+		toastNickOff = "Fake nickname disabled.",
+		toastLang = "Interface language changed to: %s.",
+		toastGhostOn = "Passthrough script mode enabled.",
+		toastGhostOff = "Passthrough script mode disabled.",
+		toastTransp = "GUI transparency set to %.2f.",
+		toastAnimDur = "Open/Close animation time: %.2fs.",
+		toastFont = "Font changed to: %s.",
+		toastTextColor = "Interface letter color changed to: %s.",
+		toastNotifWall = "Alert wall color changed to: %s.",
+		toastNotifText = "Alert letter color changed to: %s.",
+		toastNotifDur = "Alert duration set to %.2fs.",
+		toastNotifHeight = "Alert height set to %dpx.",
+		toastNotifMargin = "Screen edge distance set to %dpx.",
+		toastNotifSide = "Alert position set to: %s.",
+		toastNotifAnim = "Alert animation style changed to: %s.",
+		toastMute = "Updated mute setting: %s.",
+		toastCustomSoundSet = "Saved custom sound (%s).",
+		toastCustomSoundCleared = "Cleared custom sound — default restored.",
+		toastTargetChanged = "Updated custom sound target: %s.",
+		toastAutoLoadOn = "Enabled auto-run saved config on launch.",
+		toastAutoLoadOff = "Disabled auto-run saved config on launch.",
+		toastCfgSaved = "Automatically saved your script settings.",
+		toastCfgLoaded = "Loaded and ran your saved script config.",
+		toastCfgNoSave = "No saved script config found.",
+		toastCfgDeleted = "Deleted save (restorable for 10 min).",
+		toastCfgRestored = "Restored deleted save from last 10 minutes.",
+		toastCfgExpired = "No deleted save from the last 10 minutes.",
+		toastPanelClosed = "Entelnal void panel is closed — press %s to open it.",
+		toastPanelOpened = "Entelnal Void script window opened.",
+		toastMiniOn = "Minimized panel to ENTVOID rectangle.",
+		toastMiniOff = "Restored full window from ENTVOID rectangle.",
+		toastMaxOn = "Expanded script window to full screen.",
+		toastMaxOff = "Restored standard script window size.",
+		toastKeySet = "New toggle keybind is: %s.",
+		toastRigSet = "Switched 3D preview to %s rig.",
+		toastShowcaseOpen = "Opened 3D character preview in Entelnal Void.",
+		toastShowcaseClose = "Closed 3D character preview.",
+		toastReady = "Entelnal Void script is ready.",
+	},
+	de = {
+		forestSub = "99 Nachte im Wald",
+		searchPlaceholder = "Suchen...",
+		settingsBtn = "Einst",
+		settingsHeader = "Skript-Einstellungen",
+		homeTip = "Klicke unten links auf die Profilkarte, um die 3D-Vorschau zu offnen. Rechtsklick auf eine GUI-Farbe offnet Helligkeit & Mischen.",
+		clockSection = "Laufzeit-Uhr (5 Stile)",
+		clockColorSection = "Uhrenfarbe (12 Farben)",
+		clockNormal = "Normal",
+		clockSolar = "Sonne",
+		clockSand = "Sand",
+		clockPulse = "Puls",
+		clockMinimal = "Minimal",
+		colorSection = "Ganze GUI-Farbe (35 Farben, RMT = Helligkeit/Mischen)",
+		rmbTitle = "Farb-Editor (RMT)",
+		rmbBrightLbl = "Hell / Dunkel",
+		rmbMixLbl = "Mit anderer Farbe mischen",
+		rmbApplyBtn = "Anwenden",
+		rmbResetBtn = "Reset",
+		sliderColSection = "Schieberegler-Farbe",
+		toggleColSection = "Toggle-Farbe",
+		shapeSection = "ENTVOID-Rechteckform (6 Formen)",
+		shapeRounded = "Abgerundet",
+		shapeSquare = "Rechteck",
+		shapePill = "Pille",
+		shapeBevel = "Abgeschragt",
+		shapeCard = "Karte",
+		shapeCompact = "Kompakt",
+		langSection = "Sprache (18 Sprachen)",
+		ghostToggle = "Durchlassiges Skript",
+		transpLabel = "Transparenzstufe",
+		keybindLabel = "Offnen/Schliessen-Taste",
+		keybindHint = "Klicken und Taste drucken (Maus gesperrt)",
+		keybindWaiting = "Taste drucken...",
+		blurToggle = "Spielername unkenntlich machen",
+		nickChangeSection = "Spielernamen andern",
+		nickPlaceholder = "Neuen Namen eingeben...",
+		nickApplyBtn = "Name setzen",
+		nickResetBtn = "Zurucksetzen",
+		unloadBtn = "Skript entladen EV",
+		fontSection = "Schriftart (14 Stile)",
+		textColSection = "Schriftfarbe (12 Farben)",
+		notifSection = "Meldungen: Wand, Text, Zeit, Position & 4 Animationen",
+		notifWallLbl = "Wandfarbe der Meldung",
+		notifTextLbl = "Schriftfarbe der Meldung",
+		notifDurLbl = "Meldungsdauer (0.01s - 6.70s)",
+		notifHeightLbl = "Meldungshohe (48px - 160px)",
+		notifMarginLbl = "Abstand zum Bildschirmrand (0px - 180px)",
+		sideRight = "Rechts",
+		sideLeft = "Links",
+		sideBottom = "Von unten",
+		sideTop = "Von oben",
+		notifAnimLbl = "Animationsstil der Meldung (4 Stile)",
+		animSlideFade = "Schieben + verblassen",
+		animPopFade = "Aufpoppen + verblassen",
+		animDropFade = "Absenken + verblassen",
+		animSoftFade = "Sanftes verblassen",
+		soundSection = "Tone & Stummschalten (Meldungen / Toggle / Tasten / ALL)",
+		muteNotifLbl = "Meldungen stumm",
+		muteToggleLbl = "Toggle stumm",
+		muteBtnLbl = "Tasten stumm",
+		muteAllLbl = "ALLES stumm (ALL)",
+		customSoundSection = "Eigener Sound (ID / asset) & Zielwahl",
+		customSoundPlaceholder = "ID oder rbxassetid:// einfugen...",
+		customSoundApply = "Sound setzen",
+		targetNotif = "Meldungen",
+		targetToggle = "Toggle",
+		targetBtn = "Tasten",
+		targetAll = "ALL",
+		saveSection = "Einstellungen speichern (Auto-Start + 4 Aktionen)",
+		autoLoadToggle = "Gespeicherte Einstellungen beim Start laden",
+		btnSaveCfg = "1. Speichern",
+		btnRunCfg = "2. Starten",
+		btnDelCfg = "3. Loschen",
+		btnRestoreCfg = "4. Wiederherstellen (10m)",
+		animSpeedLabel = "Offnen/Schliessen-Dauer (0.25s - 5.55s)",
+		profilePrefix = "Profil : ",
+		modeLine = "Modus : Saubere GUI + Vorschau",
+		showcaseTitle = "Entelnal Void — Best script — 99 Nachte im Wald",
+		toastGuiColor = "GUI-Farbe geandert auf: %s.",
+		toastGuiEdited = "GUI-Farbe aktualisiert (Helligkeit %+d%%, Mix %d%%).",
+		toastClockStyle = "Uhrenstil gesetzt auf: %s.",
+		toastClockColor = "Uhrenfarbe geandert auf: %s.",
+		toastSliderColor = "Schieberegler-Farbe gesetzt auf: %s.",
+		toastToggleColor = "Toggle-Farbe geandert auf: %s.",
+		toastShape = "ENTVOID-Form geandert auf: %s.",
+		toastBlurOn = "Spielername-Unscharfe aktiviert.",
+		toastBlurOff = "Spielername-Unscharfe deaktiviert.",
+		toastNickSet = "Falscher Name gesetzt (%s).",
+		toastNickOff = "Falscher Name deaktiviert.",
+		toastLang = "Sprache geandert auf: %s.",
+		toastGhostOn = "Durchlassiger Skriptmodus aktiviert.",
+		toastGhostOff = "Durchlassiger Skriptmodus deaktiviert.",
+		toastTransp = "GUI-Transparenz gesetzt auf %.2f.",
+		toastAnimDur = "Offnen/Schliessen-Dauer: %.2fs.",
+		toastFont = "Schriftart geandert auf: %s.",
+		toastTextColor = "Schriftfarbe geandert auf: %s.",
+		toastNotifWall = "Wandfarbe der Meldung geandert auf: %s.",
+		toastNotifText = "Schriftfarbe der Meldung geandert auf: %s.",
+		toastNotifDur = "Meldungsdauer gesetzt auf %.2fs.",
+		toastNotifHeight = "Meldungshohe gesetzt auf %dpx.",
+		toastNotifMargin = "Abstand zum Rand gesetzt auf %dpx.",
+		toastNotifSide = "Meldungsposition geandert auf: %s.",
+		toastNotifAnim = "Animationsstil geandert auf: %s.",
+		toastMute = "Stummschaltung aktualisiert: %s.",
+		toastCustomSoundSet = "Eigener Sound gespeichert (%s).",
+		toastCustomSoundCleared = "Eigener Sound geloscht — Standard wiederhergestellt.",
+		toastTargetChanged = "Ziel fur eigenen Sound geandert: %s.",
+		toastAutoLoadOn = "Auto-Start fur gespeicherte Einstellungen aktiviert.",
+		toastAutoLoadOff = "Auto-Start fur gespeicherte Einstellungen deaktiviert.",
+		toastCfgSaved = "Skript-Einstellungen automatisch gespeichert.",
+		toastCfgLoaded = "Gespeicherte Skript-Einstellungen geladen und gestartet.",
+		toastCfgNoSave = "Keine gespeicherten Einstellungen vorhanden.",
+		toastCfgDeleted = "Speicherstand geloscht (10 Min. wiederherstellbar).",
+		toastCfgRestored = "Geloschten Speicherstand der letzten 10 Min. wiederhergestellt.",
+		toastCfgExpired = "Kein geloschter Speicherstand aus den letzten 10 Min.",
+		toastPanelClosed = "Entelnal Void Panel ist geschlossen — drucke %s zum Offnen.",
+		toastPanelOpened = "Entelnal Void Skriptfenster geoffnet.",
+		toastMiniOn = "Panel auf ENTVOID-Rechteck minimiert.",
+		toastMiniOff = "Vollstandiges Fenster wiederhergestellt.",
+		toastMaxOn = "Skriptfenster auf Vollbild erweitert.",
+		toastMaxOff = "Standardfenstergrosse wiederhergestellt.",
+		toastKeySet = "Neue Taste zum Offnen/Schliessen: %s.",
+		toastRigSet = "3D-Vorschau auf %s gewechselt.",
+		toastShowcaseOpen = "3D-Charaktervorschau in Entelnal Void geoffnet.",
+		toastShowcaseClose = "3D-Charaktervorschau geschlossen.",
+		toastReady = "Entelnal Void Skript ist bereit.",
+	},
+}
+
+local function getDict(code)
+	return TRANSLATIONS[code] or TRANSLATIONS.en
+end
+
+local function fmtToast(key, ...)
+	local d = getDict(STATE.Lang)
+	local raw = d[key] or (TRANSLATIONS.en[key]) or tostring(key)
+	if select("#", ...) > 0 then
+		local ok, out = pcall(string.format, raw, ...)
+		if ok then
+			return out
+		end
+	end
+	return raw
+end
+
+local function scaleColor(col, mult)
+	return Color3.new(
+		math.clamp(col.R * mult, 0, 1),
+		math.clamp(col.G * mult, 0, 1),
+		math.clamp(col.B * mult, 0, 1)
+	)
+end
+
+local function lerpColor(c1, c2, alpha)
+	local t = math.clamp(alpha or 0, 0, 1)
+	return Color3.new(
+		c1.R + (c2.R - c1.R) * t,
+		c1.G + (c2.G - c1.G) * t,
+		c1.B + (c2.B - c1.B) * t
+	)
+end
+
+local function adjustBrightness(col, delta)
+	local d = math.clamp(delta or 0, -0.85, 0.85)
+	if d >= 0 then
+		return lerpColor(col, Color3.new(1, 1, 1), d)
+	else
+		return lerpColor(col, Color3.new(0, 0, 0), -d)
+	end
+end
+
+local function computeMixedAccent(baseCol, brightVal, mixCol, mixAmt)
+	local brightened = adjustBrightness(baseCol, brightVal)
+	return lerpColor(brightened, mixCol or baseCol, mixAmt or 0)
+end
+
+local function makeThemePalette(baseCol)
+	local tintedBase = Color3.new(
+		math.clamp(baseCol.R * 0.24 + 0.04, 0, 1),
+		math.clamp(baseCol.G * 0.24 + 0.05, 0, 1),
+		math.clamp(baseCol.B * 0.24 + 0.04, 0, 1)
+	)
+	return {
+		FrameBg = tintedBase,
+		SidebarBg = scaleColor(tintedBase, 0.88),
+		TopBg = scaleColor(tintedBase, 0.82),
+		Card = scaleColor(tintedBase, 1.28),
+		CardAlt = scaleColor(tintedBase, 1.52),
+		Pill = scaleColor(tintedBase, 1.75),
+		Border = Color3.new(
+			math.clamp(baseCol.R * 0.65 + 0.15, 0, 1),
+			math.clamp(baseCol.G * 0.65 + 0.15, 0, 1),
+			math.clamp(baseCol.B * 0.65 + 0.15, 0, 1)
+		),
+		Muted = Color3.fromRGB(185, 194, 184),
+		Online = Color3.fromRGB(72, 210, 120),
+	}
+end
+
+local THEME = makeThemePalette(STATE.Accent)
+
+local function round(inst, radius)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius or 10)
+	c.Parent = inst
+	return c
+end
+
+local function border(inst, col, thick, transp)
+	local s = Instance.new("UIStroke")
+	s.Color = col or THEME.Border
+	s.Thickness = thick or 1
+	s.Transparency = transp or 0.5
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = inst
+	return s
+end
+
+local function ease(inst, goal, dur)
+	pcall(function()
+		TweenService:Create(
+			inst,
+			TweenInfo.new(dur or 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			goal
+		):Play()
+	end)
+end
+
+local soundFolder = Instance.new("Folder")
+soundFolder.Name = "EntVoidSounds"
+soundFolder.Parent = screenGui
+
+local DEFAULT_NOTIF_SOUND = "rbxassetid://6026984224"
+local DEFAULT_TOGGLE_SOUND = "rbxassetid://6895079853"
+local DEFAULT_BUTTON_SOUND = "rbxassetid://6895079853"
+
+local function makeSound(name, soundId, pitch, vol)
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = soundId
+	s.PlaybackSpeed = pitch or 1
+	s.Volume = vol or 0.45
+	s.Parent = soundFolder
+	return s
+end
+
+local notifSound = makeSound("NotifSound", DEFAULT_NOTIF_SOUND, 1.05, 0.45)
+local toggleSound = makeSound("ToggleSound", DEFAULT_TOGGLE_SOUND, 1.25, 0.45)
+local buttonSound = makeSound("ButtonSound", DEFAULT_BUTTON_SOUND, 0.85, 0.35)
+
+local function normalizeAssetId(raw)
+	local trimmed = string.gsub(tostring(raw or ""), "^%s*(.-)%s*$", "%1")
+	if trimmed == "" then
+		return ""
+	end
+	if string.match(trimmed, "^rbxassetid://") or string.match(trimmed, "^rbxasset://") or string.match(trimmed, "^http") then
+		return trimmed
+	end
+	local digits = string.match(trimmed, "(%d+)")
+	if digits then
+		return "rbxassetid://" .. digits
+	end
+	return trimmed
+end
+
+local function shouldUseCustomSound(kind)
+	if STATE.CustomSoundId == "" then
+		return false
+	end
+	if STATE.CustomSoundTargets.all then
+		return true
+	end
+	return STATE.CustomSoundTargets[kind] == true
+end
+
+local function playSoundSafe(snd, kind)
+	if STATE.Unloaded or STATE.MuteAll then
+		return
+	end
+	if kind == "notif" and STATE.MuteNotif then
+		return
+	elseif kind == "toggle" and STATE.MuteToggle then
+		return
+	elseif kind == "button" and STATE.MuteButton then
+		return
+	end
+	if snd then
+		local prevId = snd.SoundId
+		local useCustom = shouldUseCustomSound(kind)
+		if useCustom then
+			snd.SoundId = STATE.CustomSoundId
+		else
+			if kind == "notif" then
+				snd.SoundId = DEFAULT_NOTIF_SOUND
+			elseif kind == "toggle" then
+				snd.SoundId = DEFAULT_TOGGLE_SOUND
+			else
+				snd.SoundId = DEFAULT_BUTTON_SOUND
+			end
+		end
+		pcall(function()
+			snd.TimePosition = 0
+			snd:Play()
+		end)
+		if useCustom and prevId ~= "" then
+			task.delay(0.15, function()
+				if snd and snd.Parent and STATE.CustomSoundId == "" then
+					snd.SoundId = prevId
+				end
+			end)
+		end
+	end
+end
+
+local notifWidth = 336
+local notifGap = 8
+local activeToastEntries = {}
+
+local function computeToastTargetPos(stackIndex, cardHeight)
+	local margin = math.clamp(tonumber(STATE.NotifEdgeMargin) or 20, 0, 180)
+	local h = math.clamp(cardHeight or STATE.NotifHeight or 76, 48, 160)
+	local step = h + notifGap
+	local xPos
+	if STATE.NotifSideH == "Left" then
+		xPos = UDim2.new(0, margin, STATE.NotifSideV == "Top" and 0 or 1, 0)
+	else
+		xPos = UDim2.new(1, -(notifWidth + margin), STATE.NotifSideV == "Top" and 0 or 1, 0)
+	end
+
+	local yOffset
+	if STATE.NotifSideV == "Top" then
+		yOffset = margin + stackIndex * step
+	else
+		yOffset = -(margin + h + stackIndex * step)
+	end
+
+	return UDim2.new(xPos.X.Scale, xPos.X.Offset, xPos.Y.Scale, yOffset)
+end
+
+local function reflowActiveToasts(animate)
+	local total = #activeToastEntries
+	for i, entry in ipairs(activeToastEntries) do
+		if entry and entry.box and entry.box.Parent then
+			local stackIndex = total - i
+			local h = entry.height or math.clamp(STATE.NotifHeight or 76, 48, 160)
+			entry.targetPos = computeToastTargetPos(stackIndex, h)
+			if not entry.entering then
+				if animate then
+					pcall(function()
+						TweenService:Create(
+							entry.box,
+							TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+							{ Position = entry.targetPos, Size = UDim2.new(0, notifWidth, 0, h) }
+						):Play()
+					end)
+				else
+					entry.box.Position = entry.targetPos
+					entry.box.Size = UDim2.new(0, notifWidth, 0, h)
+				end
+			end
+		end
+	end
+end
+
+local function removeToastEntry(entry)
+	if not entry then
+		return
+	end
+	entry.cancelled = true
+	for _, tw in ipairs(entry.tweens or {}) do
+		if tw then
+			pcall(function()
+				tw:Cancel()
+			end)
+		end
+	end
+	for idx, item in ipairs(activeToastEntries) do
+		if item == entry then
+			table.remove(activeToastEntries, idx)
+			break
+		end
+	end
+	if entry.box and entry.box.Parent then
+		entry.box:Destroy()
+	end
+	if not STATE.Unloaded then
+		reflowActiveToasts(true)
+	end
+end
+
+local function clearAllToasts()
+	for i = #activeToastEntries, 1, -1 do
+		local entry = activeToastEntries[i]
+		entry.cancelled = true
+		for _, tw in ipairs(entry.tweens or {}) do
+			if tw then
+				pcall(function()
+					tw:Cancel()
+				end)
+			end
+		end
+		if entry.box and entry.box.Parent then
+			entry.box:Destroy()
+		end
+	end
+	table.clear(activeToastEntries)
+end
+
+local function applyNotifColorsToAll()
+	for _, entry in ipairs(activeToastEntries) do
+		if entry and entry.box and entry.box.Parent then
+			entry.box.BackgroundColor3 = STATE.NotifBgColor
+			if entry.hdr then entry.hdr.TextColor3 = STATE.NotifTextColor end
+			if entry.body then entry.body.TextColor3 = STATE.NotifTextColor end
+			if entry.stroke then entry.stroke.Color = STATE.Accent end
+		end
+	end
+end
+
+local function showInfoToast(messageText, silent)
+	if STATE.Unloaded then
+		return
+	end
+
+	local h = math.clamp(tonumber(STATE.NotifHeight) or 76, 48, 160)
+	local box = Instance.new("Frame")
+	box.Name = "EntVoidToastItem"
+	box.Size = UDim2.new(0, notifWidth, 0, h)
+	box.BackgroundColor3 = STATE.NotifBgColor
+	box.BackgroundTransparency = 0.08
+	box.BorderSizePixel = 0
+	box.ZIndex = 130
+	box.Parent = screenGui
+	round(box, 14)
+	local stroke = border(box, STATE.Accent, 1.8, 0.15)
+
+	local hdr = Instance.new("TextLabel")
+	hdr.Size = UDim2.new(1, -20, 0, 20)
+	hdr.Position = UDim2.new(0, 12, 0, 6)
+	hdr.BackgroundTransparency = 1
+	hdr.Text = "Entelnal Void Information"
+	hdr.TextColor3 = STATE.NotifTextColor
+	hdr.Font = STATE.Font
+	hdr.TextSize = 13
+	hdr.TextXAlignment = Enum.TextXAlignment.Left
+	hdr.ZIndex = 131
+	hdr.Parent = box
+
+	local body = Instance.new("TextLabel")
+	body.Size = UDim2.new(1, -20, 1, -30)
+	body.Position = UDim2.new(0, 12, 0, 26)
+	body.BackgroundTransparency = 1
+	body.Text = tostring(messageText)
+	body.TextColor3 = STATE.NotifTextColor
+	body.Font = STATE.Font
+	body.TextSize = 12
+	body.TextWrapped = true
+	body.TextXAlignment = Enum.TextXAlignment.Left
+	body.TextYAlignment = Enum.TextYAlignment.Center
+	body.ZIndex = 131
+	body.Parent = box
+
+	local entry = {
+		box = box,
+		hdr = hdr,
+		body = body,
+		stroke = stroke,
+		height = h,
+		targetPos = computeToastTargetPos(0, h),
+		entering = true,
+		cancelled = false,
+		tweens = {},
+	}
+	table.insert(activeToastEntries, entry)
+	reflowActiveToasts(true)
+
+	if not silent then
+		playSoundSafe(notifSound, "notif")
+	end
+
+	local totalDur = math.clamp(STATE.NotifDuration or 1.5, 0.01, 6.70)
+	local inDur = math.min(0.28, totalDur * 0.35)
+	local holdDur = math.max(0, (totalDur - inDur) * 0.55)
+	local fadeDur = math.max(0.01, totalDur - inDur - holdDur)
+
+	local targetPos = entry.targetPos
+	local inTween = nil
+
+	if STATE.NotifAnimStyle == "PopFade" then
+		box.Size = UDim2.new(0, math.floor(notifWidth * 0.72), 0, math.max(36, math.floor(h * 0.74)))
+		box.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset + 46, targetPos.Y.Scale, targetPos.Y.Offset + 8)
+		inTween = TweenService:Create(
+			box,
+			TweenInfo.new(inDur, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Size = UDim2.new(0, notifWidth, 0, h), Position = targetPos }
+		)
+	elseif STATE.NotifAnimStyle == "DropFade" then
+		box.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset, targetPos.Y.Scale, targetPos.Y.Offset - 46)
+		inTween = TweenService:Create(
+			box,
+			TweenInfo.new(inDur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = targetPos }
+		)
+	elseif STATE.NotifAnimStyle == "SoftFade" then
+		box.Position = targetPos
+		box.BackgroundTransparency = 1
+		hdr.TextTransparency = 1
+		body.TextTransparency = 1
+		stroke.Transparency = 1
+		inTween = TweenService:Create(
+			box,
+			TweenInfo.new(inDur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ BackgroundTransparency = 0.08 }
+		)
+		local th = TweenService:Create(hdr, TweenInfo.new(inDur), { TextTransparency = 0 })
+		local tb = TweenService:Create(body, TweenInfo.new(inDur), { TextTransparency = 0 })
+		local ts = TweenService:Create(stroke, TweenInfo.new(inDur), { Transparency = 0.15 })
+		table.insert(entry.tweens, th)
+		table.insert(entry.tweens, tb)
+		table.insert(entry.tweens, ts)
+		th:Play()
+		tb:Play()
+		ts:Play()
+	else
+		local offX = (STATE.NotifSideH == "Left") and -360 or 360
+		box.Position = UDim2.new(targetPos.X.Scale, targetPos.X.Offset + offX, targetPos.Y.Scale, targetPos.Y.Offset)
+		inTween = TweenService:Create(
+			box,
+			TweenInfo.new(inDur, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+			{ Position = targetPos }
+		)
+	end
+
+	if inTween then
+		table.insert(entry.tweens, inTween)
+		inTween:Play()
+		inTween.Completed:Connect(function()
+			if not entry.cancelled then
+				entry.entering = false
+			end
+		end)
+	else
+		entry.entering = false
+	end
+
+	task.delay(inDur + holdDur, function()
+		if STATE.Unloaded or entry.cancelled or not box.Parent then
+			return
+		end
+		local tBox = TweenService:Create(
+			box,
+			TweenInfo.new(fadeDur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+			{ BackgroundTransparency = 1 }
+		)
+		local tHdr = TweenService:Create(
+			hdr,
+			TweenInfo.new(fadeDur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+			{ TextTransparency = 1 }
+		)
+		local tBody = TweenService:Create(
+			body,
+			TweenInfo.new(fadeDur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+			{ TextTransparency = 1 }
+		)
+		local tStroke = TweenService:Create(
+			stroke,
+			TweenInfo.new(fadeDur, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
+			{ Transparency = 1 }
+		)
+		table.insert(entry.tweens, tBox)
+		table.insert(entry.tweens, tHdr)
+		table.insert(entry.tweens, tBody)
+		table.insert(entry.tweens, tStroke)
+		tBox:Play()
+		tHdr:Play()
+		tBody:Play()
+		tStroke:Play()
+
+		tBox.Completed:Connect(function(playbackState)
+			if playbackState == Enum.PlaybackState.Completed and not entry.cancelled then
+				removeToastEntry(entry)
+			end
+		end)
+	end)
+end
+
+local langCallbacks = {}
+local themeCallbacks = {}
+local nickCallbacks = {}
+local accentFills = {}
+local sliderFills = {}
+local toggleFills = {}
+local primaryTextLabels = {}
+local allTextObjects = {}
+local accentSwatches = {}
+local langButtons = {}
+local textColorSwatches = {}
+local clockColorSwatches = {}
+local notifWallSwatches = {}
+local notifTextSwatches = {}
+local clockDisplayLabel = nil
+local syncAllSettingsUIFromState = nil
+local syncRmbEditorUI = nil
+
+local function onLangChange(fn)
+	table.insert(langCallbacks, fn)
+end
+
+local function onThemeChange(fn)
+	table.insert(themeCallbacks, fn)
+end
+
+local function onNickChange(fn)
+	table.insert(nickCallbacks, fn)
+end
+
+local function trackText(obj, isPrimary)
+	table.insert(allTextObjects, obj)
+	if isPrimary then
+		table.insert(primaryTextLabels, obj)
+	end
+end
+
+local function updateSelectedBorders()
+	for _, sw in ipairs(accentSwatches) do
+		if sw and sw.Parent and sw.SelectionStroke then
+			sw.SelectionStroke.Enabled = (sw.Color == STATE.BaseAccent)
+		end
+	end
+	for _, lb in ipairs(langButtons) do
+		if lb and lb.Button and lb.Button.Parent and lb.SelectionStroke then
+			lb.SelectionStroke.Enabled = (lb.Code == STATE.Lang)
+		end
+	end
+	for _, ts in ipairs(textColorSwatches) do
+		if ts and ts.Parent and ts.SelectionStroke then
+			ts.SelectionStroke.Enabled = (ts.Color == STATE.TextColor)
+		end
+	end
+	for _, cs in ipairs(clockColorSwatches) do
+		if cs and cs.Parent and cs.SelectionStroke then
+			cs.SelectionStroke.Enabled = (cs.Color == STATE.ClockColor)
+		end
+	end
+	for _, nw in ipairs(notifWallSwatches) do
+		if nw and nw.Parent and nw.SelectionStroke then
+			nw.SelectionStroke.Enabled = (nw.Color == STATE.NotifBgColor)
+		end
+	end
+	for _, nt in ipairs(notifTextSwatches) do
+		if nt and nt.Parent and nt.SelectionStroke then
+			nt.SelectionStroke.Enabled = (nt.Color == STATE.NotifTextColor)
+		end
+	end
+end
+
+local function formatElapsedClock(elapsedSec)
+	local total = math.max(0, math.floor(elapsedSec))
+	local h = math.floor(total / 3600)
+	local m = math.floor((total % 3600) / 60)
+	local s = total % 60
+	local hms = string.format("%02d:%02d:%02d", h, m, s)
+	local ms = string.format("%02d:%02d", math.floor(total / 60), s)
+
+	if STATE.ClockStyle == "Solar" then
+		return "[SUN]  " .. hms
+	elseif STATE.ClockStyle == "Sand" then
+		return "[SAND]  " .. hms
+	elseif STATE.ClockStyle == "Pulse" then
+		return "[PULSE]  " .. hms .. "  •  ON"
+	elseif STATE.ClockStyle == "Minimal" then
+		return ms
+	else
+		return "[CLK]  " .. hms
+	end
+end
+
+local function getActiveNickDisplay()
+	local base = (STATE.CustomNick ~= "" and STATE.CustomNick) or realNick
+	if STATE.BlurNick then
+		return string.rep("#", math.max(4, #base))
+	end
+	return base
+end
+
+local function getActiveHandleDisplay()
+	if STATE.BlurNick then
+		return "@" .. string.rep("#", math.max(4, #(player and player.Name or "gracz")))
+	end
+	if STATE.CustomNick ~= "" then
+		return "@" .. string.gsub(STATE.CustomNick, "%s+", "")
+	end
+	return realHandle
+end
+
+local function applyInGameNickVisuals()
+	local disp = getActiveNickDisplay()
+	pcall(function()
+		if player and player.Character then
+			local hum = player.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.DisplayName = disp
+				hum.NameDisplayDistance = STATE.BlurNick and 0 or 100
+			end
+		end
+	end)
+	for _, fn in ipairs(nickCallbacks) do
+		fn(disp, getActiveHandleDisplay())
+	end
+end
+
+local function serializeConfig()
+	return {
+		Lang = STATE.Lang,
+		Accent = { STATE.Accent.R, STATE.Accent.G, STATE.Accent.B },
+		BaseAccent = { STATE.BaseAccent.R, STATE.BaseAccent.G, STATE.BaseAccent.B },
+		AccentBrightness = STATE.AccentBrightness,
+		AccentMixColor = { STATE.AccentMixColor.R, STATE.AccentMixColor.G, STATE.AccentMixColor.B },
+		AccentMixAmount = STATE.AccentMixAmount,
+		SliderColor = { STATE.SliderColor.R, STATE.SliderColor.G, STATE.SliderColor.B },
+		ToggleColor = { STATE.ToggleColor.R, STATE.ToggleColor.G, STATE.ToggleColor.B },
+		TextColor = { STATE.TextColor.R, STATE.TextColor.G, STATE.TextColor.B },
+		ClockColor = { STATE.ClockColor.R, STATE.ClockColor.G, STATE.ClockColor.B },
+		ClockStyle = STATE.ClockStyle,
+		NotifBgColor = { STATE.NotifBgColor.R, STATE.NotifBgColor.G, STATE.NotifBgColor.B },
+		NotifTextColor = { STATE.NotifTextColor.R, STATE.NotifTextColor.G, STATE.NotifTextColor.B },
+		NotifAnimStyle = STATE.NotifAnimStyle,
+		NotifDuration = STATE.NotifDuration,
+		NotifHeight = STATE.NotifHeight,
+		NotifEdgeMargin = STATE.NotifEdgeMargin,
+		NotifSideH = STATE.NotifSideH,
+		NotifSideV = STATE.NotifSideV,
+		CustomSoundId = STATE.CustomSoundId,
+		CustomSoundTargets = {
+			notif = STATE.CustomSoundTargets.notif,
+			toggle = STATE.CustomSoundTargets.toggle,
+			button = STATE.CustomSoundTargets.button,
+			all = STATE.CustomSoundTargets.all,
+		},
+		MuteNotif = STATE.MuteNotif,
+		MuteToggle = STATE.MuteToggle,
+		MuteButton = STATE.MuteButton,
+		MuteAll = STATE.MuteAll,
+		AutoLoadSaved = STATE.AutoLoadSaved,
+		FontName = STATE.Font.Name,
+		GhostMode = STATE.GhostMode,
+		TransparencyVal = STATE.TransparencyVal,
+		ToggleKeyName = STATE.ToggleKey.Name,
+		AnimDuration = STATE.AnimDuration,
+		EntVoidShape = STATE.EntVoidShape,
+		BlurNick = STATE.BlurNick,
+		CustomNick = STATE.CustomNick,
+	}
+end
+
+local function colFromArr(arr, fallback)
+	if type(arr) == "table" and #arr >= 3 then
+		return Color3.new(arr[1], arr[2], arr[3])
+	end
+	return fallback
+end
+
+local function fontFromName(name)
+	for _, item in ipairs(FONTS_14) do
+		if item.name == name then
+			return item.font
+		end
+	end
+	return Enum.Font.GothamBold
+end
+
+local function keyCodeFromName(name)
+	local ok, kc = pcall(function()
+		return Enum.KeyCode[name]
+	end)
+	if ok and kc then
+		return kc
+	end
+	return Enum.KeyCode.RightShift
+end
+
+local function applyConfigData(cfg, silentToast)
+	if type(cfg) ~= "table" then
+		return false
+	end
+	STATE.Lang = cfg.Lang or STATE.Lang
+	STATE.BaseAccent = colFromArr(cfg.BaseAccent, colFromArr(cfg.Accent, STATE.BaseAccent))
+	STATE.AccentBrightness = math.clamp(tonumber(cfg.AccentBrightness) or 0, -0.80, 0.80)
+	STATE.AccentMixColor = colFromArr(cfg.AccentMixColor, STATE.AccentMixColor)
+	STATE.AccentMixAmount = math.clamp(tonumber(cfg.AccentMixAmount) or 0, 0, 1)
+	STATE.Accent = computeMixedAccent(STATE.BaseAccent, STATE.AccentBrightness, STATE.AccentMixColor, STATE.AccentMixAmount)
+	STATE.SliderColor = colFromArr(cfg.SliderColor, STATE.SliderColor)
+	STATE.ToggleColor = colFromArr(cfg.ToggleColor, STATE.ToggleColor)
+	STATE.TextColor = colFromArr(cfg.TextColor, STATE.TextColor)
+	STATE.ClockColor = colFromArr(cfg.ClockColor, STATE.ClockColor)
+	STATE.ClockStyle = cfg.ClockStyle or STATE.ClockStyle
+	STATE.NotifBgColor = colFromArr(cfg.NotifBgColor, STATE.NotifBgColor)
+	STATE.NotifTextColor = colFromArr(cfg.NotifTextColor, STATE.NotifTextColor)
+	STATE.NotifAnimStyle = cfg.NotifAnimStyle or STATE.NotifAnimStyle
+	STATE.NotifDuration = math.clamp(tonumber(cfg.NotifDuration) or STATE.NotifDuration, 0.01, 6.70)
+	STATE.NotifHeight = math.clamp(tonumber(cfg.NotifHeight) or STATE.NotifHeight, 48, 160)
+	STATE.NotifEdgeMargin = math.clamp(tonumber(cfg.NotifEdgeMargin) or STATE.NotifEdgeMargin, 0, 180)
+	STATE.NotifSideH = (cfg.NotifSideH == "Left") and "Left" or "Right"
+	STATE.NotifSideV = (cfg.NotifSideV == "Top") and "Top" or "Bottom"
+	STATE.CustomSoundId = tostring(cfg.CustomSoundId or "")
+	if type(cfg.CustomSoundTargets) == "table" then
+		STATE.CustomSoundTargets = {
+			notif = cfg.CustomSoundTargets.notif == true,
+			toggle = cfg.CustomSoundTargets.toggle == true,
+			button = cfg.CustomSoundTargets.button == true,
+			all = cfg.CustomSoundTargets.all == true,
+		}
+	end
+	STATE.MuteNotif = cfg.MuteNotif == true
+	STATE.MuteToggle = cfg.MuteToggle == true
+	STATE.MuteButton = cfg.MuteButton == true
+	STATE.MuteAll = cfg.MuteAll == true
+	if cfg.AutoLoadSaved ~= nil then
+		STATE.AutoLoadSaved = cfg.AutoLoadSaved == true
+	end
+	STATE.Font = fontFromName(cfg.FontName)
+	STATE.GhostMode = cfg.GhostMode == true
+	STATE.TransparencyVal = math.clamp(tonumber(cfg.TransparencyVal) or STATE.TransparencyVal, 0, 0.75)
+	STATE.ToggleKey = keyCodeFromName(cfg.ToggleKeyName)
+	STATE.AnimDuration = math.clamp(tonumber(cfg.AnimDuration) or STATE.AnimDuration, 0.25, 5.55)
+	STATE.EntVoidShape = cfg.EntVoidShape or STATE.EntVoidShape
+	STATE.BlurNick = cfg.BlurNick == true
+	STATE.CustomNick = tostring(cfg.CustomNick or "")
+
+	if syncAllSettingsUIFromState then
+		syncAllSettingsUIFromState()
+	end
+	applyInGameNickVisuals()
+	if not silentToast then
+		showInfoToast(fmtToast("toastCfgLoaded"))
+	end
+	return true
+end
+
+local function saveCurrentConfig(silentToast)
+	env._EntVoidSavedConfig = serializeConfig()
+	if not silentToast then
+		showInfoToast(fmtToast("toastCfgSaved"))
+	end
+end
+
+local bootLayer = Instance.new("Frame")
+bootLayer.Name = "EntVoidBootLayer"
+bootLayer.Size = UDim2.new(1, 0, 1, 0)
+bootLayer.BackgroundTransparency = 1
+bootLayer.BorderSizePixel = 0
+bootLayer.ZIndex = 140
+bootLayer.Parent = screenGui
+
+local bootCenterHolder = Instance.new("Frame")
+bootCenterHolder.Name = "BootCenterHolder"
+bootCenterHolder.Size = UDim2.new(0, 700, 0, 220)
+bootCenterHolder.Position = UDim2.new(0.5, -350, 0.5, -110)
+bootCenterHolder.BackgroundTransparency = 1
+bootCenterHolder.ZIndex = 145
+bootCenterHolder.Parent = bootLayer
+
+local assembledRow = Instance.new("Frame")
+assembledRow.Name = "AssembledRow"
+assembledRow.Size = UDim2.new(1, 0, 0, 56)
+assembledRow.Position = UDim2.new(0, 0, 0, 12)
+assembledRow.BackgroundTransparency = 1
+assembledRow.ZIndex = 146
+assembledRow.Parent = bootCenterHolder
+
+local redProgressBg = Instance.new("Frame")
+redProgressBg.Name = "RedProgressBg"
+redProgressBg.Size = UDim2.new(0, 380, 0, 14)
+redProgressBg.Position = UDim2.new(0.5, -190, 0, 86)
+redProgressBg.BackgroundColor3 = Color3.fromRGB(48, 12, 16)
+redProgressBg.BorderSizePixel = 0
+redProgressBg.Visible = false
+redProgressBg.ZIndex = 146
+redProgressBg.Parent = bootCenterHolder
+round(redProgressBg, 7)
+border(redProgressBg, Color3.fromRGB(220, 45, 55), 1.4, 0.25)
+
+local redProgressFill = Instance.new("Frame")
+redProgressFill.Name = "RedProgressFill"
+redProgressFill.Size = UDim2.new(0, 0, 1, 0)
+redProgressFill.BackgroundColor3 = Color3.fromRGB(235, 38, 48)
+redProgressFill.BorderSizePixel = 0
+redProgressFill.ZIndex = 147
+redProgressFill.Parent = redProgressBg
+round(redProgressFill, 7)
+
+local pctStageLabel = Instance.new("TextLabel")
+pctStageLabel.Name = "PctStageLabel"
+pctStageLabel.Size = UDim2.new(1, -24, 0, 28)
+pctStageLabel.Position = UDim2.new(0, 12, 0, 108)
+pctStageLabel.BackgroundTransparency = 1
+pctStageLabel.Text = ""
+pctStageLabel.TextColor3 = Color3.fromRGB(255, 110, 118)
+pctStageLabel.Font = Enum.Font.RobotoMono
+pctStageLabel.TextSize = 19
+pctStageLabel.Visible = false
+pctStageLabel.ZIndex = 147
+pctStageLabel.Parent = bootCenterHolder
+
+local launchedBannerLabel = Instance.new("TextLabel")
+launchedBannerLabel.Name = "LaunchedBannerLabel"
+launchedBannerLabel.Size = UDim2.new(1, -16, 0, 44)
+launchedBannerLabel.Position = UDim2.new(0, 8, 0, 144)
+launchedBannerLabel.BackgroundTransparency = 1
+launchedBannerLabel.Text = ""
+launchedBannerLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+launchedBannerLabel.Font = Enum.Font.GothamBlack
+launchedBannerLabel.TextSize = 20
+launchedBannerLabel.TextWrapped = true
+launchedBannerLabel.Visible = false
+launchedBannerLabel.ZIndex = 148
+launchedBannerLabel.Parent = bootCenterHolder
+
+local launchedBannerStroke = Instance.new("UIStroke")
+launchedBannerStroke.Color = Color3.fromRGB(15, 15, 18)
+launchedBannerStroke.Thickness = 2
+launchedBannerStroke.Parent = launchedBannerLabel
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "EntelnalVoidFrame"
+mainFrame.Size = UDim2.new(0, 680, 0, 420)
+mainFrame.Position = UDim2.new(0.5, -340, 0.5, -210)
+mainFrame.BackgroundColor3 = THEME.FrameBg
+mainFrame.BackgroundTransparency = STATE.TransparencyVal
+mainFrame.BorderSizePixel = 0
+mainFrame.ClipsDescendants = true
+mainFrame.Visible = false
+mainFrame.Parent = screenGui
+round(mainFrame, 18)
+local mainBorder = border(mainFrame, THEME.Border, 1.4, 0.25)
+
+local defaultSize = mainFrame.Size
+local defaultPos = mainFrame.Position
+local defaultSetSize = UDim2.new(0, 440, 0, 420)
+local defaultSetPos = UDim2.new(0.5, 352, 0.5, -210)
+
+local entVoidMini = Instance.new("TextButton")
+entVoidMini.Name = "ENTVOID"
+entVoidMini.Size = UDim2.new(0, 118, 0, 38)
+entVoidMini.Position = UDim2.new(0.5, -59, 0, 18)
+entVoidMini.BackgroundColor3 = STATE.Accent
+entVoidMini.Text = "ENTVOID"
+entVoidMini.TextColor3 = Color3.new(1, 1, 1)
+entVoidMini.Font = STATE.Font
+entVoidMini.TextSize = 13
+entVoidMini.AutoButtonColor = false
+entVoidMini.Visible = false
+entVoidMini.ZIndex = 50
+entVoidMini.Parent = screenGui
+local miniCorner = round(entVoidMini, 10)
+local miniStroke = border(entVoidMini, Color3.new(1, 1, 1), 1.4, 0.2)
+table.insert(accentFills, entVoidMini)
+table.insert(allTextObjects, entVoidMini)
+
+local function applyEntVoidShape()
+	miniStroke.Thickness = 1.4
+	miniStroke.Transparency = 0.2
+	if STATE.EntVoidShape == "Square" then
+		miniCorner.CornerRadius = UDim.new(0, 0)
+		entVoidMini.Size = UDim2.new(0, 112, 0, 38)
+	elseif STATE.EntVoidShape == "Pill" then
+		miniCorner.CornerRadius = UDim.new(0.5, 0)
+		entVoidMini.Size = UDim2.new(0, 126, 0, 38)
+	elseif STATE.EntVoidShape == "Bevel" then
+		miniCorner.CornerRadius = UDim.new(0, 4)
+		miniStroke.Thickness = 2.6
+		entVoidMini.Size = UDim2.new(0, 116, 0, 36)
+	elseif STATE.EntVoidShape == "Card" then
+		miniCorner.CornerRadius = UDim.new(0, 14)
+		entVoidMini.Size = UDim2.new(0, 134, 0, 44)
+	elseif STATE.EntVoidShape == "Compact" then
+		miniCorner.CornerRadius = UDim.new(0, 7)
+		entVoidMini.Size = UDim2.new(0, 96, 0, 30)
+	else
+		miniCorner.CornerRadius = UDim.new(0, 10)
+		entVoidMini.Size = UDim2.new(0, 118, 0, 38)
+	end
+end
+
+local showcaseWindow = Instance.new("Frame")
+showcaseWindow.Name = "EntVoid3DWindow"
+showcaseWindow.Size = UDim2.new(0, 456, 0, 204)
+showcaseWindow.Position = UDim2.new(0.5, -228, 0.5, -102)
+showcaseWindow.BackgroundColor3 = THEME.FrameBg
+showcaseWindow.BackgroundTransparency = 0.08
+showcaseWindow.BorderSizePixel = 0
+showcaseWindow.Visible = false
+showcaseWindow.ZIndex = 65
+showcaseWindow.Parent = screenGui
+round(showcaseWindow, 16)
+local showWinStroke = border(showcaseWindow, THEME.Border, 1.5, 0.2)
+
+local rigR9Btn = Instance.new("TextButton")
+rigR9Btn.Name = "RigR9Button"
+rigR9Btn.Size = UDim2.new(0, 36, 0, 28)
+rigR9Btn.Position = UDim2.new(1, -118, 0, 8)
+rigR9Btn.BackgroundColor3 = THEME.Pill
+rigR9Btn.Text = "R9"
+rigR9Btn.TextColor3 = STATE.TextColor
+rigR9Btn.Font = Enum.Font.GothamBold
+rigR9Btn.TextSize = 11
+rigR9Btn.AutoButtonColor = false
+rigR9Btn.ZIndex = 70
+rigR9Btn.Parent = showcaseWindow
+round(rigR9Btn, 7)
+local rigR9Stroke = border(rigR9Btn, Color3.new(1, 1, 1), 1.8, 0.1)
+rigR9Stroke.Enabled = false
+
+local rigR15Btn = Instance.new("TextButton")
+rigR15Btn.Name = "RigR15Button"
+rigR15Btn.Size = UDim2.new(0, 38, 0, 28)
+rigR15Btn.Position = UDim2.new(1, -78, 0, 8)
+rigR15Btn.BackgroundColor3 = STATE.Accent
+rigR15Btn.Text = "R15"
+rigR15Btn.TextColor3 = Color3.new(1, 1, 1)
+rigR15Btn.Font = Enum.Font.GothamBold
+rigR15Btn.TextSize = 11
+rigR15Btn.AutoButtonColor = false
+rigR15Btn.ZIndex = 70
+rigR15Btn.Parent = showcaseWindow
+round(rigR15Btn, 7)
+local rigR15Stroke = border(rigR15Btn, Color3.new(1, 1, 1), 1.8, 0.1)
+rigR15Stroke.Enabled = true
+
+local showCloseBtn = Instance.new("TextButton")
+showCloseBtn.Name = "CloseShowcase"
+showCloseBtn.Size = UDim2.new(0, 28, 0, 28)
+showCloseBtn.Position = UDim2.new(1, -36, 0, 8)
+showCloseBtn.BackgroundColor3 = Color3.fromRGB(205, 55, 65)
+showCloseBtn.Text = "X"
+showCloseBtn.TextColor3 = Color3.new(1, 1, 1)
+showCloseBtn.Font = Enum.Font.GothamBold
+showCloseBtn.TextSize = 13
+showCloseBtn.ZIndex = 70
+showCloseBtn.Parent = showcaseWindow
+round(showCloseBtn, 7)
+
+local vpFrame = Instance.new("ViewportFrame")
+vpFrame.Name = "SkinViewport"
+vpFrame.Size = UDim2.new(0, 144, 0, 174)
+vpFrame.Position = UDim2.new(0, 14, 0.5, -87)
+vpFrame.BackgroundColor3 = THEME.Card
+vpFrame.BackgroundTransparency = 0.25
+vpFrame.BorderSizePixel = 0
+vpFrame.Active = true
+vpFrame.ZIndex = 67
+vpFrame.Parent = showcaseWindow
+round(vpFrame, 12)
+local vpStroke = border(vpFrame, THEME.Border, 1, 0.5)
+
+local vpCamera = Instance.new("Camera")
+vpCamera.FieldOfView = 35
+vpFrame.CurrentCamera = vpCamera
+vpCamera.Parent = vpFrame
+
+local activeShowcaseRig = nil
+local showcaseSpinAngle = math.rad(165)
+local showcaseSpinSpeed = 0.65
+
+local camYaw = 0
+local camPitch = 0.12
+local camDistance = 7.6
+local minCamDistance = 3.2
+local maxCamDistance = 15.0
+local camTarget = Vector3.new(0, 0.25, 0)
+local draggingCam = false
+local lastCamPointer = Vector2.zero
+
+local function updateShowcaseCamera()
+	camPitch = math.clamp(camPitch, -1.15, 1.15)
+	camDistance = math.clamp(camDistance, minCamDistance, maxCamDistance)
+	local cosPitch = math.cos(camPitch)
+	local offset = Vector3.new(
+		math.sin(camYaw) * cosPitch * camDistance,
+		math.sin(camPitch) * camDistance,
+		math.cos(camYaw) * cosPitch * camDistance
+	)
+	vpCamera.CFrame = CFrame.lookAt(camTarget + offset, camTarget)
+end
+
+local function makeR9Rig()
+	local rig = Instance.new("Model")
+	rig.Name = "R9SkinRig"
+
+	local parts = {
+		{ name = "HumanoidRootPart", size = Vector3.new(1.8, 1.8, 0.9), pos = Vector3.new(0, 0.15, 0), col = STATE.Accent, shape = Enum.PartType.Block, primary = true },
+		{ name = "Head", size = Vector3.new(1.25, 1.25, 1.25), pos = Vector3.new(0, 1.75, 0), col = Color3.fromRGB(235, 200, 175), shape = Enum.PartType.Ball },
+		{ name = "Neck", size = Vector3.new(0.6, 0.35, 0.6), pos = Vector3.new(0, 1.1, 0), col = Color3.fromRGB(220, 185, 160), shape = Enum.PartType.Block },
+		{ name = "LeftArm", size = Vector3.new(0.75, 1.9, 0.75), pos = Vector3.new(-1.35, 0.15, 0), col = Color3.fromRGB(235, 200, 175), shape = Enum.PartType.Block },
+		{ name = "RightArm", size = Vector3.new(0.75, 1.9, 0.75), pos = Vector3.new(1.35, 0.15, 0), col = Color3.fromRGB(235, 200, 175), shape = Enum.PartType.Block },
+		{ name = "LeftHand", size = Vector3.new(0.65, 0.55, 0.65), pos = Vector3.new(-1.35, -1.0, 0), col = Color3.fromRGB(235, 200, 175), shape = Enum.PartType.Block },
+		{ name = "RightHand", size = Vector3.new(0.65, 0.55, 0.65), pos = Vector3.new(1.35, -1.0, 0), col = Color3.fromRGB(235, 200, 175), shape = Enum.PartType.Block },
+		{ name = "LeftLeg", size = Vector3.new(0.85, 2.0, 0.85), pos = Vector3.new(-0.48, -1.75, 0), col = Color3.fromRGB(65, 85, 115), shape = Enum.PartType.Block },
+		{ name = "RightLeg", size = Vector3.new(0.85, 2.0, 0.85), pos = Vector3.new(0.48, -1.75, 0), col = Color3.fromRGB(65, 85, 115), shape = Enum.PartType.Block },
+	}
+
+	for _, info in ipairs(parts) do
+		local p = Instance.new("Part")
+		p.Name = info.name
+		p.Shape = info.shape
+		p.Size = info.size
+		p.CFrame = CFrame.new(info.pos)
+		p.Color = info.col
+		p.Anchored = true
+		p.CanCollide = false
+		p.Parent = rig
+		if info.primary then
+			rig.PrimaryPart = p
+		end
+	end
+
+	return rig
+end
+
+local function makeR15FallbackRig()
+	local rig = Instance.new("Model")
+	rig.Name = "R15FallbackRig"
+
+	local torso = Instance.new("Part")
+	torso.Name = "HumanoidRootPart"
+	torso.Size = Vector3.new(2, 2.2, 1)
+	torso.CFrame = CFrame.new(0, 0.2, 0)
+	torso.Color = STATE.Accent
+	torso.Anchored = true
+	torso.CanCollide = false
+	torso.Parent = rig
+
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Shape = Enum.PartType.Ball
+	head.Size = Vector3.new(1.3, 1.3, 1.3)
+	head.CFrame = CFrame.new(0, 1.95, 0)
+	head.Color = Color3.fromRGB(235, 200, 175)
+	head.Anchored = true
+	head.CanCollide = false
+	head.Parent = rig
+
+	local leftArm = Instance.new("Part")
+	leftArm.Size = Vector3.new(0.85, 2.1, 0.85)
+	leftArm.CFrame = CFrame.new(-1.5, 0.25, 0)
+	leftArm.Color = Color3.fromRGB(235, 200, 175)
+	leftArm.Anchored = true
+	leftArm.CanCollide = false
+	leftArm.Parent = rig
+
+	local rightArm = Instance.new("Part")
+	rightArm.Size = Vector3.new(0.85, 2.1, 0.85)
+	rightArm.CFrame = CFrame.new(1.5, 0.25, 0)
+	rightArm.Color = Color3.fromRGB(235, 200, 175)
+	rightArm.Anchored = true
+	rightArm.CanCollide = false
+	rightArm.Parent = rig
+
+	local leftLeg = Instance.new("Part")
+	leftLeg.Size = Vector3.new(0.9, 2.1, 0.9)
+	leftLeg.CFrame = CFrame.new(-0.52, -1.9, 0)
+	leftLeg.Color = Color3.fromRGB(65, 85, 115)
+	leftLeg.Anchored = true
+	leftLeg.CanCollide = false
+	leftLeg.Parent = rig
+
+	local rightLeg = Instance.new("Part")
+	rightLeg.Size = Vector3.new(0.9, 2.1, 0.9)
+	rightLeg.CFrame = CFrame.new(0.52, -1.9, 0)
+	rightLeg.Color = Color3.fromRGB(65, 85, 115)
+	rightLeg.Anchored = true
+	rightLeg.CanCollide = false
+	rightLeg.Parent = rig
+
+	rig.PrimaryPart = torso
+	return rig
+end
+
+local function normalizeRigToOrigin(rig)
+	if not rig then
+		return
+	end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	for _, obj in ipairs(rig:GetDescendants()) do
+		if obj:IsA("BasePart") then
+			obj.Anchored = true
+			obj.CanCollide = false
+		elseif obj:IsA("Animator") or obj:IsA("Script") or obj:IsA("LocalScript") then
+			obj:Destroy()
+		end
+	end
+	local okBox, cf, size = pcall(function()
+		return rig:GetBoundingBox()
+	end)
+	if okBox and cf and size then
+		local centerOffset = cf.Position - Vector3.new(0, 0, 0)
+		rig:PivotTo(CFrame.new(-centerOffset.X, -centerOffset.Y, -centerOffset.Z))
+	end
+	if not rig.PrimaryPart then
+		rig.PrimaryPart = rig:FindFirstChild("HumanoidRootPart") or rig:FindFirstChildWhichIsA("BasePart")
+	end
+end
+
+local function applyShowcaseRigTransform()
+	if not activeShowcaseRig or not activeShowcaseRig.Parent then
+		return
+	end
+	activeShowcaseRig:PivotTo(CFrame.Angles(0, showcaseSpinAngle, 0))
+end
+
+local function refreshRigButtons()
+	local isR9 = (STATE.RigMode == "R9")
+	rigR9Stroke.Enabled = isR9
+	rigR15Stroke.Enabled = not isR9
+	rigR9Btn.BackgroundColor3 = isR9 and STATE.Accent or THEME.Pill
+	rigR15Btn.BackgroundColor3 = (not isR9) and STATE.Accent or THEME.Pill
+end
+
+local function buildStandingSkinRig()
+	activeShowcaseRig = nil
+	showcaseSpinAngle = math.rad(165)
+	camYaw = 0
+	camPitch = 0.12
+
+	for _, child in ipairs(vpFrame:GetChildren()) do
+		if child:IsA("Model") or child:IsA("WorldModel") then
+			child:Destroy()
+		end
+	end
+
+	local world = Instance.new("WorldModel")
+	world.Parent = vpFrame
+
+	local rig = nil
+	if STATE.RigMode == "R9" then
+		rig = makeR9Rig()
+		normalizeRigToOrigin(rig)
+		camDistance = 7.4
+		camTarget = Vector3.new(0, 0.1, 0)
+	else
+		if player then
+			pcall(function()
+				local desc = Players:GetHumanoidDescriptionFromUserId(player.UserId)
+				if desc then
+					local model = Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+					if model then
+						rig = model
+					end
+				end
+			end)
+		end
+		if not rig then
+			rig = makeR15FallbackRig()
+		end
+		normalizeRigToOrigin(rig)
+		camDistance = 7.8
+		camTarget = Vector3.new(0, 0.15, 0)
+	end
+
+	rig.Parent = world
+	activeShowcaseRig = rig
+	applyShowcaseRigTransform()
+	updateShowcaseCamera()
+	refreshRigButtons()
+end
+
+trackConn(rigR9Btn.MouseButton1Click:Connect(function()
+	if not STATE.ShowcaseOpen then
+		return
+	end
+	playSoundSafe(buttonSound, "button")
+	STATE.RigMode = "R9"
+	buildStandingSkinRig()
+	showInfoToast(fmtToast("toastRigSet", "R9"))
+end))
+
+trackConn(rigR15Btn.MouseButton1Click:Connect(function()
+	if not STATE.ShowcaseOpen then
+		return
+	end
+	playSoundSafe(buttonSound, "button")
+	STATE.RigMode = "R15"
+	buildStandingSkinRig()
+	showInfoToast(fmtToast("toastRigSet", "R15"))
+end))
+
+local function isPointerInsideVp(pos)
+	if not showcaseWindow.Visible or not vpFrame.Visible then
+		return false
+	end
+	local absPos = vpFrame.AbsolutePosition
+	local absSize = vpFrame.AbsoluteSize
+	return pos.X >= absPos.X and pos.X <= (absPos.X + absSize.X)
+		and pos.Y >= absPos.Y and pos.Y <= (absPos.Y + absSize.Y)
+end
+
+trackConn(vpFrame.InputBegan:Connect(function(input)
+	if not STATE.ShowcaseOpen then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		draggingCam = true
+		lastCamPointer = Vector2.new(input.Position.X, input.Position.Y)
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				draggingCam = false
+			end
+		end)
+	end
+end))
+
+trackConn(UserInputService.InputChanged:Connect(function(input)
+	if STATE.Unloaded or not STATE.ShowcaseOpen then
+		return
+	end
+	if draggingCam and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local cur = Vector2.new(input.Position.X, input.Position.Y)
+		local delta = cur - lastCamPointer
+		lastCamPointer = cur
+		camYaw = camYaw - delta.X * 0.012
+		camPitch = math.clamp(camPitch + delta.Y * 0.012, -1.15, 1.15)
+		updateShowcaseCamera()
+	elseif input.UserInputType == Enum.UserInputType.MouseWheel and isPointerInsideVp(input.Position) then
+		camDistance = math.clamp(camDistance - input.Position.Z * 0.85, minCamDistance, maxCamDistance)
+		updateShowcaseCamera()
+	end
+end))
+
+local digitHopNodes = {}
+local letterColorNodes = {}
+local bootHopPhase = 0
+local bootColorTimer = 0
+local bootColorPalette = {
+	Color3.fromRGB(255, 95, 110),
+	Color3.fromRGB(95, 225, 175),
+	Color3.fromRGB(110, 175, 255),
+	Color3.fromRGB(255, 215, 95),
+	Color3.fromRGB(215, 130, 255),
+	Color3.fromRGB(95, 240, 235),
+}
+
+trackConn(RunService.Heartbeat:Connect(function(dt)
+	if STATE.Unloaded then
+		return
+	end
+	local clampedDt = math.min(dt, 0.1)
+	if clockDisplayLabel and clockDisplayLabel.Parent then
+		clockDisplayLabel.Text = formatElapsedClock(os.clock() - scriptStartClock)
+	end
+	if #digitHopNodes > 0 then
+		bootHopPhase += clampedDt * 8.5
+		for idx, node in ipairs(digitHopNodes) do
+			if node and node.Parent then
+				local hopY = math.abs(math.sin(bootHopPhase + idx * 0.85)) * -10
+				node.Position = UDim2.new(node.Position.X.Scale, node.Position.X.Offset, 0, hopY)
+			end
+		end
+	end
+	if #letterColorNodes > 0 then
+		bootColorTimer += clampedDt
+		if bootColorTimer >= 0.2 then
+			bootColorTimer = 0
+			for idx, node in ipairs(letterColorNodes) do
+				if node and node.Parent then
+					local cIdx = ((idx + math.floor(os.clock() * 6)) % #bootColorPalette) + 1
+					node.TextColor3 = bootColorPalette[cIdx]
+				end
+			end
+		end
+	end
+	if STATE.ShowcaseOpen and showcaseWindow.Visible and not draggingCam then
+		showcaseSpinAngle = (showcaseSpinAngle + showcaseSpinSpeed * clampedDt) % (math.pi * 2)
+		applyShowcaseRigTransform()
+	end
+end))
+
+local showcaseLabel = Instance.new("TextLabel")
+showcaseLabel.Size = UDim2.new(1, -176, 1, -48)
+showcaseLabel.Position = UDim2.new(0, 166, 0, 38)
+showcaseLabel.BackgroundTransparency = 1
+showcaseLabel.Text = ""
+showcaseLabel.TextColor3 = STATE.TextColor
+showcaseLabel.Font = STATE.Font
+showcaseLabel.TextSize = 17
+showcaseLabel.TextWrapped = true
+showcaseLabel.TextXAlignment = Enum.TextXAlignment.Left
+showcaseLabel.TextYAlignment = Enum.TextYAlignment.Center
+showcaseLabel.ZIndex = 68
+showcaseLabel.Parent = showcaseWindow
+trackText(showcaseLabel, true)
+
+onLangChange(function(d)
+	showcaseLabel.Text = d.showcaseTitle
+end)
+
+onThemeChange(function(p)
+	showcaseWindow.BackgroundColor3 = p.FrameBg
+	showWinStroke.Color = p.Border
+	vpFrame.BackgroundColor3 = p.Card
+	vpStroke.Color = p.Border
+	refreshRigButtons()
+end)
+
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.Size = UDim2.new(1, 0, 0, 54)
+topBar.BackgroundColor3 = THEME.TopBg
+topBar.BackgroundTransparency = STATE.TransparencyVal
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 4
+topBar.Parent = mainFrame
+
+local topSep = Instance.new("Frame")
+topSep.Size = UDim2.new(1, 0, 0, 1)
+topSep.Position = UDim2.new(0, 0, 1, -1)
+topSep.BackgroundColor3 = THEME.Border
+topSep.BackgroundTransparency = 0.65
+topSep.BorderSizePixel = 0
+topSep.ZIndex = 5
+topSep.Parent = topBar
+
+local brandTitle = Instance.new("TextLabel")
+brandTitle.Size = UDim2.new(0, 220, 0, 24)
+brandTitle.Position = UDim2.new(0, 16, 0, 7)
+brandTitle.BackgroundTransparency = 1
+brandTitle.Text = "Entelnal Void"
+brandTitle.TextColor3 = STATE.TextColor
+brandTitle.Font = STATE.Font
+brandTitle.TextSize = 18
+brandTitle.TextXAlignment = Enum.TextXAlignment.Left
+brandTitle.ZIndex = 5
+brandTitle.Parent = topBar
+trackText(brandTitle, true)
+
+local brandSub = Instance.new("TextLabel")
+brandSub.Size = UDim2.new(0, 220, 0, 16)
+brandSub.Position = UDim2.new(0, 16, 0, 31)
+brandSub.BackgroundTransparency = 1
+brandSub.Text = ""
+brandSub.TextColor3 = THEME.Muted
+brandSub.Font = STATE.Font
+brandSub.TextSize = 11
+brandSub.TextXAlignment = Enum.TextXAlignment.Left
+brandSub.ZIndex = 5
+brandSub.Parent = topBar
+trackText(brandSub, false)
+onLangChange(function(d)
+	brandSub.Text = d.forestSub
+end)
+
+local function makeWinBtn(name, text, xOffset, bgCol)
+	local b = Instance.new("TextButton")
+	b.Name = name
+	b.Size = UDim2.new(0, 30, 0, 30)
+	b.Position = UDim2.new(1, xOffset, 0.5, -15)
+	b.BackgroundColor3 = bgCol
+	b.Text = text
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.AutoButtonColor = false
+	b.ZIndex = 6
+	b.Parent = topBar
+	round(b, 7)
+	local s = border(b, Color3.new(1, 1, 1), 1, 0.85)
+	b.MouseEnter:Connect(function()
+		s.Transparency = 0.25
+	end)
+	b.MouseLeave:Connect(function()
+		s.Transparency = 0.85
+	end)
+	return b
+end
+
+local closeBtn = makeWinBtn("CloseBtn", "X", -42, Color3.fromRGB(205, 55, 65))
+local maxBtn = makeWinBtn("MaxBtn", "□", -78, Color3.fromRGB(48, 125, 215))
+local minBtn = makeWinBtn("MinBtn", "—", -114, Color3.fromRGB(72, 165, 92))
+
+local sidebar = Instance.new("Frame")
+sidebar.Name = "Sidebar"
+sidebar.Size = UDim2.new(0, 184, 1, -54)
+sidebar.Position = UDim2.new(0, 0, 0, 54)
+sidebar.BackgroundColor3 = THEME.SidebarBg
+sidebar.BackgroundTransparency = STATE.TransparencyVal
+sidebar.BorderSizePixel = 0
+sidebar.ZIndex = 3
+sidebar.Parent = mainFrame
+
+local sideSep = Instance.new("Frame")
+sideSep.Size = UDim2.new(0, 1, 1, 0)
+sideSep.Position = UDim2.new(1, -1, 0, 0)
+sideSep.BackgroundColor3 = THEME.Border
+sideSep.BackgroundTransparency = 0.65
+sideSep.BorderSizePixel = 0
+sideSep.ZIndex = 4
+sideSep.Parent = sidebar
+
+local searchBox = Instance.new("TextBox")
+searchBox.Name = "SearchBox"
+searchBox.Size = UDim2.new(1, -20, 0, 32)
+searchBox.Position = UDim2.new(0, 10, 0, 10)
+searchBox.BackgroundColor3 = THEME.Card
+searchBox.Text = ""
+searchBox.PlaceholderText = ""
+searchBox.TextColor3 = STATE.TextColor
+searchBox.PlaceholderColor3 = THEME.Muted
+searchBox.Font = STATE.Font
+searchBox.TextSize = 12
+searchBox.ClearTextOnFocus = false
+searchBox.ZIndex = 4
+searchBox.Parent = sidebar
+round(searchBox, 8)
+local searchBorder = border(searchBox, THEME.Border, 1, 0.6)
+trackText(searchBox, true)
+onLangChange(function(d)
+	searchBox.PlaceholderText = d.searchPlaceholder
+end)
+
+local settingsBtn = Instance.new("TextButton")
+settingsBtn.Name = "SettingsBtn"
+settingsBtn.Size = UDim2.new(1, -20, 0, 34)
+settingsBtn.Position = UDim2.new(0, 10, 0, 50)
+settingsBtn.BackgroundColor3 = STATE.Accent
+settingsBtn.Text = ""
+settingsBtn.TextColor3 = Color3.fromRGB(16, 22, 16)
+settingsBtn.Font = STATE.Font
+settingsBtn.TextSize = 13
+settingsBtn.AutoButtonColor = false
+settingsBtn.ZIndex = 4
+settingsBtn.Parent = sidebar
+round(settingsBtn, 8)
+table.insert(accentFills, settingsBtn)
+
+local sideProfile = Instance.new("TextButton")
+sideProfile.Name = "SideProfile"
+sideProfile.Size = UDim2.new(1, -20, 0, 54)
+sideProfile.Position = UDim2.new(0, 10, 1, -64)
+sideProfile.BackgroundColor3 = THEME.Card
+sideProfile.Text = ""
+sideProfile.AutoButtonColor = false
+sideProfile.ZIndex = 4
+sideProfile.Parent = sidebar
+round(sideProfile, 10)
+local sideProfBorder = border(sideProfile, THEME.Border, 1, 0.55)
+
+local sideAv = Instance.new("ImageLabel")
+sideAv.Size = UDim2.new(0, 38, 0, 38)
+sideAv.Position = UDim2.new(0, 8, 0.5, -19)
+sideAv.BackgroundColor3 = THEME.Pill
+sideAv.BorderSizePixel = 0
+sideAv.ZIndex = 5
+sideAv.Parent = sideProfile
+round(sideAv, 19)
+
+local sideNick = Instance.new("TextLabel")
+sideNick.Size = UDim2.new(1, -54, 0, 18)
+sideNick.Position = UDim2.new(0, 52, 0, 8)
+sideNick.BackgroundTransparency = 1
+sideNick.Text = getActiveNickDisplay()
+sideNick.TextColor3 = STATE.TextColor
+sideNick.Font = STATE.Font
+sideNick.TextSize = 12
+sideNick.TextXAlignment = Enum.TextXAlignment.Left
+sideNick.TextTruncate = Enum.TextTruncate.AtEnd
+sideNick.ZIndex = 5
+sideNick.Parent = sideProfile
+trackText(sideNick, true)
+
+local sideHandle = Instance.new("TextLabel")
+sideHandle.Size = UDim2.new(1, -54, 0, 16)
+sideHandle.Position = UDim2.new(0, 52, 0, 28)
+sideHandle.BackgroundTransparency = 1
+sideHandle.Text = getActiveHandleDisplay()
+sideHandle.TextColor3 = THEME.Muted
+sideHandle.Font = STATE.Font
+sideHandle.TextSize = 10
+sideHandle.TextXAlignment = Enum.TextXAlignment.Left
+sideHandle.TextTruncate = Enum.TextTruncate.AtEnd
+sideHandle.ZIndex = 5
+sideHandle.Parent = sideProfile
+trackText(sideHandle, false)
+
+onNickChange(function(disp, handle)
+	sideNick.Text = disp
+	sideHandle.Text = handle
+end)
+
+task.spawn(function()
+	if player then
+		local ok, img = pcall(function()
+			return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+		end)
+		if ok and img and sideAv and sideAv.Parent then
+			sideAv.Image = img
+		end
+	end
+end)
+
+local contentArea = Instance.new("Frame")
+contentArea.Name = "ContentArea"
+contentArea.Size = UDim2.new(1, -184, 1, -54)
+contentArea.Position = UDim2.new(0, 184, 0, 54)
+contentArea.BackgroundTransparency = 1
+contentArea.ZIndex = 2
+contentArea.Parent = mainFrame
+
+local bannerCard = Instance.new("Frame")
+bannerCard.Size = UDim2.new(1, -28, 0, 76)
+bannerCard.Position = UDim2.new(0, 14, 0, 14)
+bannerCard.BackgroundColor3 = THEME.Card
+bannerCard.BackgroundTransparency = 0.25
+bannerCard.BorderSizePixel = 0
+bannerCard.ZIndex = 3
+bannerCard.Parent = contentArea
+round(bannerCard, 12)
+local bannerBorder = border(bannerCard, THEME.Border, 1, 0.55)
+onThemeChange(function(p)
+	bannerCard.BackgroundColor3 = p.Card
+	bannerBorder.Color = p.Border
+end)
+
+local bannerTitle = Instance.new("TextLabel")
+bannerTitle.Size = UDim2.new(1, -24, 0, 26)
+bannerTitle.Position = UDim2.new(0, 14, 0, 10)
+bannerTitle.BackgroundTransparency = 1
+bannerTitle.Text = "Entelnal Void"
+bannerTitle.TextColor3 = STATE.TextColor
+bannerTitle.Font = STATE.Font
+bannerTitle.TextSize = 20
+bannerTitle.TextXAlignment = Enum.TextXAlignment.Left
+bannerTitle.ZIndex = 4
+bannerTitle.Parent = bannerCard
+trackText(bannerTitle, true)
+
+local bannerSub = Instance.new("TextLabel")
+bannerSub.Size = UDim2.new(1, -24, 0, 20)
+bannerSub.Position = UDim2.new(0, 14, 0, 40)
+bannerSub.BackgroundTransparency = 1
+bannerSub.Text = ""
+bannerSub.TextColor3 = THEME.Muted
+bannerSub.Font = STATE.Font
+bannerSub.TextSize = 12
+bannerSub.TextXAlignment = Enum.TextXAlignment.Left
+bannerSub.ZIndex = 4
+bannerSub.Parent = bannerCard
+trackText(bannerSub, false)
+onLangChange(function(d)
+	bannerSub.Text = d.forestSub
+end)
+
+local profileCard = Instance.new("Frame")
+profileCard.Size = UDim2.new(1, -28, 0, 118)
+profileCard.Position = UDim2.new(0, 14, 0, 102)
+profileCard.BackgroundColor3 = THEME.Card
+profileCard.BackgroundTransparency = 0.25
+profileCard.BorderSizePixel = 0
+profileCard.ZIndex = 3
+profileCard.Parent = contentArea
+round(profileCard, 12)
+local profCardBorder = border(profileCard, THEME.Border, 1, 0.55)
+onThemeChange(function(p)
+	profileCard.BackgroundColor3 = p.Card
+	profCardBorder.Color = p.Border
+end)
+
+local profAvatar = Instance.new("ImageLabel")
+profAvatar.Size = UDim2.new(0, 74, 0, 74)
+profAvatar.Position = UDim2.new(0, 16, 0.5, -37)
+profAvatar.BackgroundColor3 = THEME.Pill
+profAvatar.BorderSizePixel = 0
+profAvatar.ZIndex = 4
+profAvatar.Parent = profileCard
+round(profAvatar, 37)
+onThemeChange(function(p) profAvatar.BackgroundColor3 = p.Pill end)
+
+task.spawn(function()
+	if player then
+		local ok, img = pcall(function()
+			return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok and img and profAvatar and profAvatar.Parent then
+			profAvatar.Image = img
+		end
+	end
+end)
+
+local profNameLbl = Instance.new("TextLabel")
+profNameLbl.Size = UDim2.new(1, -110, 0, 24)
+profNameLbl.Position = UDim2.new(0, 102, 0, 20)
+profNameLbl.BackgroundTransparency = 1
+profNameLbl.Text = ""
+profNameLbl.TextColor3 = STATE.TextColor
+profNameLbl.Font = STATE.Font
+profNameLbl.TextSize = 15
+profNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+profNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+profNameLbl.ZIndex = 4
+profNameLbl.Parent = profileCard
+trackText(profNameLbl, true)
+
+local profModeLbl = Instance.new("TextLabel")
+profModeLbl.Size = UDim2.new(1, -110, 0, 20)
+profModeLbl.Position = UDim2.new(0, 102, 0, 48)
+profModeLbl.BackgroundTransparency = 1
+profModeLbl.Text = ""
+profModeLbl.TextColor3 = THEME.Muted
+profModeLbl.Font = STATE.Font
+profModeLbl.TextSize = 12
+profModeLbl.TextXAlignment = Enum.TextXAlignment.Left
+profModeLbl.ZIndex = 4
+profModeLbl.Parent = profileCard
+trackText(profModeLbl, false)
+
+local function refreshProfileCardTexts()
+	local d = getDict(STATE.Lang)
+	profNameLbl.Text = d.profilePrefix .. getActiveNickDisplay()
+	profModeLbl.Text = d.modeLine
+end
+onLangChange(refreshProfileCardTexts)
+onNickChange(refreshProfileCardTexts)
+
+local tipCard = Instance.new("Frame")
+tipCard.Size = UDim2.new(1, -28, 0, 56)
+tipCard.Position = UDim2.new(0, 14, 0, 232)
+tipCard.BackgroundColor3 = THEME.Card
+tipCard.BackgroundTransparency = 0.25
+tipCard.BorderSizePixel = 0
+tipCard.ZIndex = 3
+tipCard.Parent = contentArea
+round(tipCard, 12)
+local tipBorder = border(tipCard, THEME.Border, 1, 0.55)
+onThemeChange(function(p)
+	tipCard.BackgroundColor3 = p.Card
+	tipBorder.Color = p.Border
+end)
+
+local tipLbl = Instance.new("TextLabel")
+tipLbl.Size = UDim2.new(1, -24, 1, -12)
+tipLbl.Position = UDim2.new(0, 12, 0, 6)
+tipLbl.BackgroundTransparency = 1
+tipLbl.Text = ""
+tipLbl.TextColor3 = THEME.Muted
+tipLbl.Font = STATE.Font
+tipLbl.TextSize = 11
+tipLbl.TextWrapped = true
+tipLbl.TextXAlignment = Enum.TextXAlignment.Left
+tipLbl.TextYAlignment = Enum.TextYAlignment.Center
+tipLbl.ZIndex = 4
+tipLbl.Parent = tipCard
+trackText(tipLbl, false)
+onLangChange(function(d)
+	tipLbl.Text = d.homeTip
+end)
+
+local resizeHandle = Instance.new("TextButton")
+resizeHandle.Name = "ResizeHandle"
+resizeHandle.Size = UDim2.new(0, 24, 0, 24)
+resizeHandle.Position = UDim2.new(1, -24, 1, -24)
+resizeHandle.BackgroundColor3 = THEME.Pill
+resizeHandle.BackgroundTransparency = 0.25
+resizeHandle.Text = "↘"
+resizeHandle.TextColor3 = STATE.TextColor
+resizeHandle.Font = Enum.Font.GothamBold
+resizeHandle.TextSize = 12
+resizeHandle.AutoButtonColor = false
+resizeHandle.ZIndex = 9
+resizeHandle.Parent = mainFrame
+round(resizeHandle, 6)
+trackText(resizeHandle, true)
+
+local settingsFrame = Instance.new("Frame")
+settingsFrame.Name = "SettingsPanel"
+settingsFrame.Size = defaultSetSize
+settingsFrame.Position = defaultSetPos
+settingsFrame.BackgroundColor3 = THEME.FrameBg
+settingsFrame.BackgroundTransparency = STATE.TransparencyVal
+settingsFrame.BorderSizePixel = 0
+settingsFrame.ClipsDescendants = true
+settingsFrame.Visible = false
+settingsFrame.ZIndex = 15
+settingsFrame.Parent = screenGui
+round(settingsFrame, 18)
+local setBorder = border(settingsFrame, THEME.Border, 1.4, 0.25)
+
+local setTop = Instance.new("Frame")
+setTop.Size = UDim2.new(1, 0, 0, 54)
+setTop.BackgroundColor3 = THEME.TopBg
+setTop.BackgroundTransparency = STATE.TransparencyVal
+setTop.BorderSizePixel = 0
+setTop.ZIndex = 16
+setTop.Parent = settingsFrame
+
+local setTitle = Instance.new("TextLabel")
+setTitle.Size = UDim2.new(1, -80, 1, 0)
+setTitle.Position = UDim2.new(0, 14, 0, 0)
+setTitle.BackgroundTransparency = 1
+setTitle.Text = ""
+setTitle.TextColor3 = STATE.TextColor
+setTitle.Font = STATE.Font
+setTitle.TextSize = 14
+setTitle.TextXAlignment = Enum.TextXAlignment.Left
+setTitle.ZIndex = 17
+setTitle.Parent = setTop
+trackText(setTitle, true)
+
+local setClose = Instance.new("TextButton")
+setClose.Size = UDim2.new(0, 30, 0, 30)
+setClose.Position = UDim2.new(1, -38, 0.5, -15)
+setClose.BackgroundColor3 = THEME.CardAlt
+setClose.Text = "X"
+setClose.TextColor3 = STATE.TextColor
+setClose.Font = Enum.Font.GothamBold
+setClose.TextSize = 14
+setClose.ZIndex = 17
+setClose.Parent = setTop
+round(setClose, 6)
+trackText(setClose, true)
+
+local setScroll = Instance.new("ScrollingFrame")
+setScroll.Size = UDim2.new(1, -24, 1, -66)
+setScroll.Position = UDim2.new(0, 12, 0, 60)
+setScroll.BackgroundTransparency = 1
+setScroll.BorderSizePixel = 0
+setScroll.ScrollBarThickness = 3
+setScroll.ScrollBarImageColor3 = THEME.Border
+setScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+setScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+setScroll.ZIndex = 16
+setScroll.Parent = settingsFrame
+
+local setLayout = Instance.new("UIListLayout")
+setLayout.Padding = UDim.new(0, 8)
+setLayout.SortOrder = Enum.SortOrder.LayoutOrder
+setLayout.Parent = setScroll
+
+local sOrder = 0
+local function nextS()
+	sOrder += 1
+	return sOrder
+end
+
+local function makeSetCard(height)
+	local c = Instance.new("Frame")
+	c.Size = UDim2.new(1, 0, 0, height)
+	c.BackgroundColor3 = THEME.Card
+	c.BackgroundTransparency = 0.25
+	c.LayoutOrder = nextS()
+	c.ZIndex = 17
+	c.Parent = setScroll
+	round(c, 10)
+	local cs = border(c, THEME.Border, 1, 0.55)
+	onThemeChange(function(p)
+		c.BackgroundColor3 = p.Card
+		cs.Color = p.Border
+	end)
+	return c
+end
+
+-- Okienko edytora koloru otwierane prawym przyciskiem myszy (RMB) na kolorze GUI
+local rmbPopup = Instance.new("Frame")
+rmbPopup.Name = "RmbColorEditor"
+rmbPopup.Size = UDim2.new(0, 268, 0, 214)
+rmbPopup.Position = UDim2.new(0.5, -134, 0.5, -107)
+rmbPopup.BackgroundColor3 = THEME.FrameBg
+rmbPopup.BackgroundTransparency = 0.04
+rmbPopup.BorderSizePixel = 0
+rmbPopup.Visible = false
+rmbPopup.ZIndex = 95
+rmbPopup.Parent = screenGui
+round(rmbPopup, 12)
+local rmbStroke = border(rmbPopup, THEME.Border, 1.8, 0.1)
+
+local rmbHeader = Instance.new("TextLabel")
+rmbHeader.Size = UDim2.new(1, -66, 0, 24)
+rmbHeader.Position = UDim2.new(0, 10, 0, 6)
+rmbHeader.BackgroundTransparency = 1
+rmbHeader.Text = ""
+rmbHeader.TextColor3 = STATE.TextColor
+rmbHeader.Font = STATE.Font
+rmbHeader.TextSize = 12
+rmbHeader.TextXAlignment = Enum.TextXAlignment.Left
+rmbHeader.ZIndex = 96
+rmbHeader.Parent = rmbPopup
+trackText(rmbHeader, true)
+
+local rmbPreview = Instance.new("Frame")
+rmbPreview.Size = UDim2.new(0, 28, 0, 20)
+rmbPreview.Position = UDim2.new(1, -60, 0, 8)
+rmbPreview.BackgroundColor3 = STATE.Accent
+rmbPreview.BorderSizePixel = 0
+rmbPreview.ZIndex = 96
+rmbPreview.Parent = rmbPopup
+round(rmbPreview, 5)
+border(rmbPreview, Color3.new(1, 1, 1), 1.2, 0.2)
+
+local rmbCloseBtn = Instance.new("TextButton")
+rmbCloseBtn.Size = UDim2.new(0, 22, 0, 22)
+rmbCloseBtn.Position = UDim2.new(1, -28, 0, 7)
+rmbCloseBtn.BackgroundColor3 = Color3.fromRGB(205, 55, 65)
+rmbCloseBtn.Text = "X"
+rmbCloseBtn.TextColor3 = Color3.new(1, 1, 1)
+rmbCloseBtn.Font = Enum.Font.GothamBold
+rmbCloseBtn.TextSize = 11
+rmbCloseBtn.ZIndex = 97
+rmbCloseBtn.Parent = rmbPopup
+round(rmbCloseBtn, 5)
+
+local rmbBrightLbl = Instance.new("TextLabel")
+rmbBrightLbl.Size = UDim2.new(1, -20, 0, 16)
+rmbBrightLbl.Position = UDim2.new(0, 10, 0, 34)
+rmbBrightLbl.BackgroundTransparency = 1
+rmbBrightLbl.TextColor3 = THEME.Muted
+rmbBrightLbl.Font = STATE.Font
+rmbBrightLbl.TextSize = 10
+rmbBrightLbl.TextXAlignment = Enum.TextXAlignment.Left
+rmbBrightLbl.ZIndex = 96
+rmbBrightLbl.Parent = rmbPopup
+trackText(rmbBrightLbl, false)
+
+local rmbBrightBar = Instance.new("Frame")
+rmbBrightBar.Size = UDim2.new(1, -20, 0, 10)
+rmbBrightBar.Position = UDim2.new(0, 10, 0, 52)
+rmbBrightBar.BackgroundColor3 = THEME.TopBg
+rmbBrightBar.ZIndex = 96
+rmbBrightBar.Parent = rmbPopup
+round(rmbBrightBar, 5)
+
+local rmbBrightFill = Instance.new("Frame")
+rmbBrightFill.Size = UDim2.new(0.5, 0, 1, 0)
+rmbBrightFill.BackgroundColor3 = STATE.SliderColor
+rmbBrightFill.ZIndex = 97
+rmbBrightFill.Parent = rmbBrightBar
+round(rmbBrightFill, 5)
+table.insert(sliderFills, rmbBrightFill)
+
+local rmbMixLbl = Instance.new("TextLabel")
+rmbMixLbl.Size = UDim2.new(1, -20, 0, 16)
+rmbMixLbl.Position = UDim2.new(0, 10, 0, 68)
+rmbMixLbl.BackgroundTransparency = 1
+rmbMixLbl.TextColor3 = THEME.Muted
+rmbMixLbl.Font = STATE.Font
+rmbMixLbl.TextSize = 10
+rmbMixLbl.TextXAlignment = Enum.TextXAlignment.Left
+rmbMixLbl.ZIndex = 96
+rmbMixLbl.Parent = rmbPopup
+trackText(rmbMixLbl, false)
+
+local rmbMixBar = Instance.new("Frame")
+rmbMixBar.Size = UDim2.new(1, -20, 0, 10)
+rmbMixBar.Position = UDim2.new(0, 10, 0, 86)
+rmbMixBar.BackgroundColor3 = THEME.TopBg
+rmbMixBar.ZIndex = 96
+rmbMixBar.Parent = rmbPopup
+round(rmbMixBar, 5)
+
+local rmbMixFill = Instance.new("Frame")
+rmbMixFill.Size = UDim2.new(0, 0, 1, 0)
+rmbMixFill.BackgroundColor3 = STATE.SliderColor
+rmbMixFill.ZIndex = 97
+rmbMixFill.Parent = rmbMixBar
+round(rmbMixFill, 5)
+table.insert(sliderFills, rmbMixFill)
+
+local mixSwatchesHolder = Instance.new("Frame")
+mixSwatchesHolder.Size = UDim2.new(1, -20, 0, 54)
+mixSwatchesHolder.Position = UDim2.new(0, 10, 0, 104)
+mixSwatchesHolder.BackgroundTransparency = 1
+mixSwatchesHolder.ZIndex = 96
+mixSwatchesHolder.Parent = rmbPopup
+
+local mixGrid = Instance.new("UIGridLayout")
+mixGrid.CellSize = UDim2.new(0, 22, 0, 22)
+mixGrid.CellPadding = UDim2.new(0, 5, 0, 5)
+mixGrid.Parent = mixSwatchesHolder
+
+local mixChoices = {
+	Color3.fromRGB(255, 255, 255),
+	Color3.fromRGB(20, 20, 24),
+	Color3.fromRGB(78, 142, 224),
+	Color3.fromRGB(232, 86, 86),
+	Color3.fromRGB(92, 204, 112),
+	Color3.fromRGB(255, 195, 65),
+	Color3.fromRGB(168, 108, 245),
+	Color3.fromRGB(58, 215, 225),
+	Color3.fromRGB(245, 105, 175),
+	Color3.fromRGB(255, 135, 70),
+}
+
+local mixSwatchButtons = {}
+for _, mc in ipairs(mixChoices) do
+	local mb = Instance.new("TextButton")
+	mb.BackgroundColor3 = mc
+	mb.Text = ""
+	mb.AutoButtonColor = false
+	mb.ZIndex = 97
+	mb.Parent = mixSwatchesHolder
+	round(mb, 5)
+	local ms = border(mb, Color3.new(1, 1, 1), 2, 0.05)
+	ms.Enabled = (mc == STATE.AccentMixColor)
+	table.insert(mixSwatchButtons, { col = mc, btn = mb, stroke = ms })
+end
+
+local rmbApplyBtn = Instance.new("TextButton")
+rmbApplyBtn.Size = UDim2.new(0.46, 0, 0, 28)
+rmbApplyBtn.Position = UDim2.new(0.03, 0, 1, -36)
+rmbApplyBtn.BackgroundColor3 = STATE.Accent
+rmbApplyBtn.TextColor3 = Color3.fromRGB(16, 22, 16)
+rmbApplyBtn.Font = STATE.Font
+rmbApplyBtn.TextSize = 11
+rmbApplyBtn.ZIndex = 97
+rmbApplyBtn.Parent = rmbPopup
+round(rmbApplyBtn, 6)
+table.insert(accentFills, rmbApplyBtn)
+
+local rmbResetBtn = Instance.new("TextButton")
+rmbResetBtn.Size = UDim2.new(0.46, 0, 0, 28)
+rmbResetBtn.Position = UDim2.new(0.51, 0, 1, -36)
+rmbResetBtn.BackgroundColor3 = THEME.Pill
+rmbResetBtn.TextColor3 = STATE.TextColor
+rmbResetBtn.Font = STATE.Font
+rmbResetBtn.TextSize = 11
+rmbResetBtn.ZIndex = 97
+rmbResetBtn.Parent = rmbPopup
+round(rmbResetBtn, 6)
+trackText(rmbResetBtn, true)
+
+local function applyFinalAccent(finalCol, toastText, silentToast)
+	STATE.Accent = finalCol
+	THEME = makeThemePalette(finalCol)
+
+	mainFrame.BackgroundColor3 = THEME.FrameBg
+	settingsFrame.BackgroundColor3 = THEME.FrameBg
+	sidebar.BackgroundColor3 = THEME.SidebarBg
+	topBar.BackgroundColor3 = THEME.TopBg
+	setTop.BackgroundColor3 = THEME.TopBg
+	sideProfile.BackgroundColor3 = THEME.Card
+	sideAv.BackgroundColor3 = THEME.Pill
+	searchBox.BackgroundColor3 = THEME.Card
+	resizeHandle.BackgroundColor3 = THEME.Pill
+	setClose.BackgroundColor3 = THEME.CardAlt
+	rmbPopup.BackgroundColor3 = THEME.FrameBg
+	rmbBrightBar.BackgroundColor3 = THEME.TopBg
+	rmbMixBar.BackgroundColor3 = THEME.TopBg
+	rmbResetBtn.BackgroundColor3 = THEME.Pill
+	rmbPreview.BackgroundColor3 = finalCol
+
+	mainBorder.Color = THEME.Border
+	setBorder.Color = THEME.Border
+	topSep.BackgroundColor3 = THEME.Border
+	sideSep.BackgroundColor3 = THEME.Border
+	searchBorder.Color = THEME.Border
+	sideProfBorder.Color = THEME.Border
+	rmbStroke.Color = THEME.Border
+
+	for _, fl in ipairs(accentFills) do
+		if fl and fl.Parent then
+			fl.BackgroundColor3 = finalCol
+		end
+	end
+	for _, fn in ipairs(themeCallbacks) do
+		fn(THEME)
+	end
+	applyNotifColorsToAll()
+	updateSelectedBorders()
+	if not silentToast and toastText then
+		showInfoToast(toastText)
+	end
+end
+
+local function applyAccentColor(col, colorName, silentToast)
+	STATE.BaseAccent = col
+	STATE.AccentBrightness = 0
+	STATE.AccentMixAmount = 0
+	local finalCol = computeMixedAccent(STATE.BaseAccent, STATE.AccentBrightness, STATE.AccentMixColor, STATE.AccentMixAmount)
+	if syncRmbEditorUI then
+		syncRmbEditorUI()
+	end
+	applyFinalAccent(finalCol, fmtToast("toastGuiColor", colorName or "custom"), silentToast)
+end
+
+local function recomputeFromRmbState(silentToast)
+	local finalCol = computeMixedAccent(STATE.BaseAccent, STATE.AccentBrightness, STATE.AccentMixColor, STATE.AccentMixAmount)
+	if syncRmbEditorUI then
+		syncRmbEditorUI()
+	end
+	applyFinalAccent(
+		finalCol,
+		fmtToast("toastGuiEdited", math.floor(STATE.AccentBrightness * 100 + 0.5), math.floor(STATE.AccentMixAmount * 100 + 0.5)),
+		silentToast
+	)
+end
+
+syncRmbEditorUI = function()
+	local d = getDict(STATE.Lang)
+	rmbHeader.Text = d.rmbTitle
+	rmbApplyBtn.Text = d.rmbApplyBtn
+	rmbResetBtn.Text = d.rmbResetBtn
+
+	local bPct = math.floor(STATE.AccentBrightness * 100 + 0.5)
+	rmbBrightLbl.Text = d.rmbBrightLbl .. " [" .. (bPct >= 0 and ("+" .. tostring(bPct)) or tostring(bPct)) .. "%]"
+
+	local mPct = math.floor(STATE.AccentMixAmount * 100 + 0.5)
+	rmbMixLbl.Text = d.rmbMixLbl .. " [" .. tostring(mPct) .. "%]"
+
+	local bRel = math.clamp((STATE.AccentBrightness + 0.80) / 1.60, 0, 1)
+	rmbBrightFill.Size = UDim2.new(bRel, 0, 1, 0)
+	rmbMixFill.Size = UDim2.new(math.clamp(STATE.AccentMixAmount, 0, 1), 0, 1, 0)
+	rmbPreview.BackgroundColor3 = STATE.Accent
+
+	for _, item in ipairs(mixSwatchButtons) do
+		item.stroke.Enabled = (item.col == STATE.AccentMixColor)
+	end
+end
+onLangChange(syncRmbEditorUI)
+
+local function openRmbEditorAtColor(baseCol, anchorScreenPos)
+	STATE.BaseAccent = baseCol
+	STATE.AccentBrightness = 0
+	STATE.AccentMixAmount = 0
+	STATE.Accent = computeMixedAccent(STATE.BaseAccent, STATE.AccentBrightness, STATE.AccentMixColor, STATE.AccentMixAmount)
+	syncRmbEditorUI()
+	applyFinalAccent(STATE.Accent, nil, true)
+
+	local vpSize = screenGui.AbsoluteSize
+	local px = math.clamp((anchorScreenPos and anchorScreenPos.X or (vpSize.X * 0.5)) + 10, 12, math.max(12, vpSize.X - rmbPopup.Size.X.Offset - 12))
+	local py = math.clamp((anchorScreenPos and anchorScreenPos.Y or (vpSize.Y * 0.5)) - 40, 12, math.max(12, vpSize.Y - rmbPopup.Size.Y.Offset - 12))
+	rmbPopup.Position = UDim2.new(0, px, 0, py)
+	rmbPopup.Visible = true
+end
+
+local dragBright = false
+local function setBrightFromX(px)
+	local rel = math.clamp((px - rmbBrightBar.AbsolutePosition.X) / rmbBrightBar.AbsoluteSize.X, 0, 1)
+	local raw = -0.80 + 1.60 * rel
+	STATE.AccentBrightness = math.clamp(math.floor(raw * 100 + 0.5) / 100, -0.80, 0.80)
+	recomputeFromRmbState(true)
+end
+
+trackConn(rmbBrightBar.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		dragBright = true
+		setBrightFromX(inp.Position.X)
+	end
+end))
+
+local dragMix = false
+local function setMixFromX(px)
+	local rel = math.clamp((px - rmbMixBar.AbsolutePosition.X) / rmbMixBar.AbsoluteSize.X, 0, 1)
+	STATE.AccentMixAmount = math.clamp(math.floor(rel * 100 + 0.5) / 100, 0, 1)
+	recomputeFromRmbState(true)
+end
+
+trackConn(rmbMixBar.InputBegan:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		dragMix = true
+		setMixFromX(inp.Position.X)
+	end
+end))
+
+trackConn(UserInputService.InputEnded:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+		if dragBright then
+			dragBright = false
+			recomputeFromRmbState(false)
+		elseif dragMix then
+			dragMix = false
+			recomputeFromRmbState(false)
+		end
+	end
+end))
+
+trackConn(UserInputService.InputChanged:Connect(function(inp)
+	if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+		if dragBright then
+			setBrightFromX(inp.Position.X)
+		elseif dragMix then
+			setMixFromX(inp.Position.X)
+		end
+	end
+end))
+
+for _, item in ipairs(mixSwatchButtons) do
+	trackConn(item.btn.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.AccentMixColor = item.col
+		if STATE.AccentMixAmount <= 0.01 then
+			STATE.AccentMixAmount = 0.50
+		end
+		recomputeFromRmbState(false)
+	end))
+end
+
+trackConn(rmbApplyBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	recomputeFromRmbState(false)
+	rmbPopup.Visible = false
+end))
+
+trackConn(rmbResetBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	STATE.AccentBrightness = 0
+	STATE.AccentMixAmount = 0
+	recomputeFromRmbState(false)
+end))
+
+trackConn(rmbCloseBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	rmbPopup.Visible = false
+end))
+
+local refreshClockStyleButtons = nil
+do
+	local card = makeSetCard(134)
+
+	local topRow = Instance.new("Frame")
+	topRow.Size = UDim2.new(1, -16, 0, 22)
+	topRow.Position = UDim2.new(0, 8, 0, 6)
+	topRow.BackgroundTransparency = 1
+	topRow.ZIndex = 18
+	topRow.Parent = card
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.56, 0, 1, 0)
+	lbl.Position = UDim2.new(0, 2, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 11
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = topRow
+	trackText(lbl, true)
+
+	clockDisplayLabel = Instance.new("TextLabel")
+	clockDisplayLabel.Size = UDim2.new(0.44, 0, 1, 0)
+	clockDisplayLabel.Position = UDim2.new(0.56, 0, 0, 0)
+	clockDisplayLabel.BackgroundTransparency = 1
+	clockDisplayLabel.Text = formatElapsedClock(0)
+	clockDisplayLabel.TextColor3 = STATE.ClockColor
+	clockDisplayLabel.Font = Enum.Font.RobotoMono
+	clockDisplayLabel.TextSize = 12
+	clockDisplayLabel.TextXAlignment = Enum.TextXAlignment.Right
+	clockDisplayLabel.ZIndex = 18
+	clockDisplayLabel.Parent = topRow
+
+	local clockStyles = {
+		{ id = "Normal", key = "clockNormal" },
+		{ id = "Solar", key = "clockSolar" },
+		{ id = "Sand", key = "clockSand" },
+		{ id = "Pulse", key = "clockPulse" },
+		{ id = "Minimal", key = "clockMinimal" },
+	}
+
+	local styleBtnHolder = Instance.new("Frame")
+	styleBtnHolder.Size = UDim2.new(1, -16, 0, 26)
+	styleBtnHolder.Position = UDim2.new(0, 8, 0, 32)
+	styleBtnHolder.BackgroundTransparency = 1
+	styleBtnHolder.ZIndex = 18
+	styleBtnHolder.Parent = card
+
+	local styleLayout = Instance.new("UIListLayout")
+	styleLayout.FillDirection = Enum.FillDirection.Horizontal
+	styleLayout.Padding = UDim.new(0, 5)
+	styleLayout.Parent = styleBtnHolder
+
+	local styleButtons = {}
+	refreshClockStyleButtons = function()
+		for _, item in ipairs(styleButtons) do
+			local active = (STATE.ClockStyle == item.id)
+			item.btn.BackgroundColor3 = active and STATE.Accent or THEME.Pill
+			item.stroke.Enabled = active
+		end
+	end
+
+	for _, cs in ipairs(clockStyles) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(0.2, -4, 1, 0)
+		b.BackgroundColor3 = THEME.Pill
+		b.TextColor3 = STATE.TextColor
+		b.Font = STATE.Font
+		b.TextSize = 10
+		b.AutoButtonColor = false
+		b.ZIndex = 19
+		b.Parent = styleBtnHolder
+		round(b, 6)
+		local st = border(b, Color3.new(1, 1, 1), 1.6, 0.1)
+		st.Enabled = (STATE.ClockStyle == cs.id)
+		trackText(b, true)
+		trackConn(b.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.ClockStyle = cs.id
+			refreshClockStyleButtons()
+			if clockDisplayLabel and clockDisplayLabel.Parent then
+				clockDisplayLabel.Text = formatElapsedClock(os.clock() - scriptStartClock)
+			end
+			local d = getDict(STATE.Lang)
+			showInfoToast(fmtToast("toastClockStyle", d[cs.key] or cs.id))
+		end))
+		table.insert(styleButtons, { id = cs.id, key = cs.key, btn = b, stroke = st })
+	end
+
+	onThemeChange(refreshClockStyleButtons)
+
+	local colLbl = Instance.new("TextLabel")
+	colLbl.Size = UDim2.new(1, -16, 0, 16)
+	colLbl.Position = UDim2.new(0, 10, 0, 62)
+	colLbl.BackgroundTransparency = 1
+	colLbl.Text = ""
+	colLbl.TextColor3 = STATE.TextColor
+	colLbl.Font = STATE.Font
+	colLbl.TextSize = 11
+	colLbl.TextXAlignment = Enum.TextXAlignment.Left
+	colLbl.ZIndex = 18
+	colLbl.Parent = card
+	trackText(colLbl, true)
+
+	local cGridHolder = Instance.new("Frame")
+	cGridHolder.Size = UDim2.new(1, -16, 0, 32)
+	cGridHolder.Position = UDim2.new(0, 8, 0, 82)
+	cGridHolder.BackgroundTransparency = 1
+	cGridHolder.ZIndex = 18
+	cGridHolder.Parent = card
+
+	local cGrid = Instance.new("UIGridLayout")
+	cGrid.CellSize = UDim2.new(0, 26, 0, 26)
+	cGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	cGrid.Parent = cGridHolder
+
+	for _, item in ipairs(TEXT_COLORS_12) do
+		local cb = Instance.new("TextButton")
+		cb.BackgroundColor3 = item.col
+		cb.Text = ""
+		cb.AutoButtonColor = false
+		cb.ZIndex = 19
+		cb.Parent = cGridHolder
+		round(cb, 6)
+		local cStrokeBtn = border(cb, Color3.fromRGB(255, 255, 255), 2.4, 0)
+		cStrokeBtn.Enabled = (item.col == STATE.ClockColor)
+		table.insert(clockColorSwatches, { Color = item.col, Parent = cb, SelectionStroke = cStrokeBtn })
+
+		trackConn(cb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.ClockColor = item.col
+			if clockDisplayLabel and clockDisplayLabel.Parent then
+				clockDisplayLabel.TextColor3 = item.col
+			end
+			updateSelectedBorders()
+			showInfoToast(fmtToast("toastClockColor", item.name))
+		end))
+	end
+
+	onLangChange(function(d)
+		lbl.Text = "[CLK]  " .. d.clockSection
+		colLbl.Text = "[COL]  " .. d.clockColorSection
+		for _, item in ipairs(styleButtons) do
+			item.btn.Text = d[item.key] or item.key
+		end
+	end)
+end
+
+do
+	local card = makeSetCard(136)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 20)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[GUI]  " .. d.colorSection end)
+
+	local gridHolder = Instance.new("Frame")
+	gridHolder.Size = UDim2.new(1, -16, 0, 102)
+	gridHolder.Position = UDim2.new(0, 8, 0, 28)
+	gridHolder.BackgroundTransparency = 1
+	gridHolder.ZIndex = 18
+	gridHolder.Parent = card
+
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.new(0, 24, 0, 24)
+	grid.CellPadding = UDim2.new(0, 6, 0, 6)
+	grid.Parent = gridHolder
+
+	for _, item in ipairs(PALETTE_35) do
+		local b = Instance.new("TextButton")
+		b.BackgroundColor3 = item.col
+		b.Text = ""
+		b.AutoButtonColor = false
+		b.ZIndex = 19
+		b.Parent = gridHolder
+		round(b, 5)
+		local swBorder = border(b, Color3.fromRGB(255, 255, 255), 2.2, 0)
+		swBorder.Enabled = (item.col == STATE.BaseAccent)
+		table.insert(accentSwatches, { Color = item.col, Parent = b, SelectionStroke = swBorder })
+
+		trackConn(b.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			applyAccentColor(item.col, item.name, false)
+		end))
+
+		trackConn(b.MouseButton2Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			openRmbEditorAtColor(item.col, Vector2.new(b.AbsolutePosition.X, b.AbsolutePosition.Y))
+		end))
+
+		trackConn(b.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton2 then
+				playSoundSafe(buttonSound, "button")
+				openRmbEditorAtColor(item.col, Vector2.new(inp.Position.X, inp.Position.Y))
+			end
+		end))
+	end
+end
+
+local function applySliderColor(col, colorName, silentToast)
+	STATE.SliderColor = col
+	for _, fl in ipairs(sliderFills) do
+		if fl and fl.Parent then
+			fl.BackgroundColor3 = col
+		end
+	end
+	if not silentToast then
+		showInfoToast(fmtToast("toastSliderColor", colorName or "custom"))
+	end
+end
+
+do
+	local card = makeSetCard(74)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[SLD]  " .. d.sliderColSection end)
+
+	local sHolder = Instance.new("Frame")
+	sHolder.Size = UDim2.new(1, -16, 0, 42)
+	sHolder.Position = UDim2.new(0, 8, 0, 26)
+	sHolder.BackgroundTransparency = 1
+	sHolder.ZIndex = 18
+	sHolder.Parent = card
+
+	local sGrid = Instance.new("UIGridLayout")
+	sGrid.CellSize = UDim2.new(0, 26, 0, 26)
+	sGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	sGrid.Parent = sHolder
+
+	for _, item in ipairs(TEXT_COLORS_12) do
+		local sb = Instance.new("TextButton")
+		sb.BackgroundColor3 = item.col
+		sb.Text = ""
+		sb.ZIndex = 19
+		sb.Parent = sHolder
+		round(sb, 6)
+		trackConn(sb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			applySliderColor(item.col, item.name, false)
+		end))
+	end
+end
+
+local function applyToggleColor(col, colorName, silentToast)
+	STATE.ToggleColor = col
+	for _, fl in ipairs(toggleFills) do
+		if fl and fl.Parent then
+			fl.BackgroundColor3 = col
+		end
+	end
+	if not silentToast then
+		showInfoToast(fmtToast("toastToggleColor", colorName or "custom"))
+	end
+end
+
+do
+	local card = makeSetCard(74)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[TGL]  " .. d.toggleColSection end)
+
+	local tgHolder = Instance.new("Frame")
+	tgHolder.Size = UDim2.new(1, -16, 0, 42)
+	tgHolder.Position = UDim2.new(0, 8, 0, 26)
+	tgHolder.BackgroundTransparency = 1
+	tgHolder.ZIndex = 18
+	tgHolder.Parent = card
+
+	local tgGrid = Instance.new("UIGridLayout")
+	tgGrid.CellSize = UDim2.new(0, 26, 0, 26)
+	tgGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	tgGrid.Parent = tgHolder
+
+	for _, item in ipairs(TEXT_COLORS_12) do
+		local tb = Instance.new("TextButton")
+		tb.BackgroundColor3 = item.col
+		tb.Text = ""
+		tb.ZIndex = 19
+		tb.Parent = tgHolder
+		round(tb, 6)
+		trackConn(tb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			applyToggleColor(item.col, item.name, false)
+		end))
+	end
+end
+
+do
+	local card = makeSetCard(104)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+
+	local shapeDefs = {
+		{ id = "Rounded", key = "shapeRounded", x = 0.015, y = 30 },
+		{ id = "Square", key = "shapeSquare", x = 0.345, y = 30 },
+		{ id = "Pill", key = "shapePill", x = 0.675, y = 30 },
+		{ id = "Bevel", key = "shapeBevel", x = 0.015, y = 64 },
+		{ id = "Card", key = "shapeCard", x = 0.345, y = 64 },
+		{ id = "Compact", key = "shapeCompact", x = 0.675, y = 64 },
+	}
+
+	local shapeBtnList = {}
+	for _, sd in ipairs(shapeDefs) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(0.31, 0, 0, 28)
+		b.Position = UDim2.new(sd.x, 0, 0, sd.y)
+		b.BackgroundColor3 = THEME.Pill
+		b.TextColor3 = STATE.TextColor
+		b.Font = STATE.Font
+		b.TextSize = 11
+		b.ZIndex = 19
+		b.Parent = card
+		round(b, 6)
+		trackText(b, true)
+		onThemeChange(function(p) b.BackgroundColor3 = p.Pill end)
+		trackConn(b.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.EntVoidShape = sd.id
+			applyEntVoidShape()
+			local d = getDict(STATE.Lang)
+			showInfoToast(fmtToast("toastShape", d[sd.key] or sd.id))
+		end))
+		table.insert(shapeBtnList, { btn = b, key = sd.key })
+	end
+
+	onLangChange(function(d)
+		lbl.Text = "[SHP]  " .. d.shapeSection
+		for _, item in ipairs(shapeBtnList) do
+			item.btn.Text = d[item.key] or item.key
+		end
+	end)
+end
+
+local refreshBlurBtn = nil
+local nickInputRef = nil
+do
+	local card = makeSetCard(114)
+
+	local blurBtn = Instance.new("TextButton")
+	blurBtn.Size = UDim2.new(1, -16, 0, 30)
+	blurBtn.Position = UDim2.new(0, 8, 0, 8)
+	blurBtn.BackgroundColor3 = STATE.ToggleColor
+	blurBtn.Text = ""
+	blurBtn.TextColor3 = Color3.new(1, 1, 1)
+	blurBtn.Font = STATE.Font
+	blurBtn.TextSize = 12
+	blurBtn.ZIndex = 19
+	blurBtn.Parent = card
+	round(blurBtn, 6)
+	trackText(blurBtn, true)
+	table.insert(toggleFills, blurBtn)
+
+	refreshBlurBtn = function()
+		local d = getDict(STATE.Lang)
+		blurBtn.Text = (STATE.BlurNick and "[ON]  " or "[OFF] ") .. d.blurToggle
+	end
+	onLangChange(refreshBlurBtn)
+
+	trackConn(blurBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(toggleSound, "toggle")
+		STATE.BlurNick = not STATE.BlurNick
+		refreshBlurBtn()
+		applyInGameNickVisuals()
+		showInfoToast(fmtToast(STATE.BlurNick and "toastBlurOn" or "toastBlurOff"))
+	end))
+
+	local nickLbl = Instance.new("TextLabel")
+	nickLbl.Size = UDim2.new(1, -16, 0, 16)
+	nickLbl.Position = UDim2.new(0, 10, 0, 44)
+	nickLbl.BackgroundTransparency = 1
+	nickLbl.TextColor3 = STATE.TextColor
+	nickLbl.Font = STATE.Font
+	nickLbl.TextSize = 11
+	nickLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nickLbl.ZIndex = 18
+	nickLbl.Parent = card
+	trackText(nickLbl, true)
+
+	local nickInput = Instance.new("TextBox")
+	nickInput.Size = UDim2.new(1, -164, 0, 32)
+	nickInput.Position = UDim2.new(0, 8, 0, 66)
+	nickInput.BackgroundColor3 = THEME.TopBg
+	nickInput.Text = ""
+	nickInput.TextColor3 = STATE.TextColor
+	nickInput.PlaceholderColor3 = THEME.Muted
+	nickInput.Font = STATE.Font
+	nickInput.TextSize = 11
+	nickInput.ClearTextOnFocus = false
+	nickInput.ZIndex = 19
+	nickInput.Parent = card
+	round(nickInput, 6)
+	trackText(nickInput, true)
+	onThemeChange(function(p) nickInput.BackgroundColor3 = p.TopBg end)
+	nickInputRef = nickInput
+
+	local applyNickBtn = Instance.new("TextButton")
+	applyNickBtn.Size = UDim2.new(0, 82, 0, 32)
+	applyNickBtn.Position = UDim2.new(1, -150, 0, 66)
+	applyNickBtn.BackgroundColor3 = THEME.Pill
+	applyNickBtn.TextColor3 = STATE.TextColor
+	applyNickBtn.Font = STATE.Font
+	applyNickBtn.TextSize = 11
+	applyNickBtn.ZIndex = 19
+	applyNickBtn.Parent = card
+	round(applyNickBtn, 6)
+	trackText(applyNickBtn, true)
+	onThemeChange(function(p) applyNickBtn.BackgroundColor3 = p.Pill end)
+
+	local resetNickBtn = Instance.new("TextButton")
+	resetNickBtn.Size = UDim2.new(0, 60, 0, 32)
+	resetNickBtn.Position = UDim2.new(1, -64, 0, 66)
+	resetNickBtn.BackgroundColor3 = THEME.CardAlt
+	resetNickBtn.TextColor3 = STATE.TextColor
+	resetNickBtn.Font = STATE.Font
+	resetNickBtn.TextSize = 11
+	resetNickBtn.ZIndex = 19
+	resetNickBtn.Parent = card
+	round(resetNickBtn, 6)
+	trackText(resetNickBtn, true)
+	onThemeChange(function(p) resetNickBtn.BackgroundColor3 = p.CardAlt end)
+
+	onLangChange(function(d)
+		nickLbl.Text = "[NCK]  " .. d.nickChangeSection
+		nickInput.PlaceholderText = d.nickPlaceholder
+		applyNickBtn.Text = d.nickApplyBtn
+		resetNickBtn.Text = d.nickResetBtn
+	end)
+
+	trackConn(applyNickBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		local chosen = string.gsub(nickInput.Text, "^%s*(.-)%s*$", "%1")
+		STATE.CustomNick = chosen
+		applyInGameNickVisuals()
+		if chosen ~= "" then
+			showInfoToast(fmtToast("toastNickSet", chosen))
+		else
+			showInfoToast(fmtToast("toastNickOff"))
+		end
+	end))
+
+	trackConn(resetNickBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.CustomNick = ""
+		nickInput.Text = ""
+		applyInGameNickVisuals()
+		showInfoToast(fmtToast("toastNickOff"))
+	end))
+end
+
+local function applyLanguage(code, langName, silentToast)
+	STATE.Lang = code
+	local dict = getDict(code)
+	settingsBtn.Text = dict.settingsBtn
+	for _, fn in ipairs(langCallbacks) do
+		fn(dict)
+	end
+	updateSelectedBorders()
+	if langName and not silentToast then
+		showInfoToast(fmtToast("toastLang", langName))
+	end
+end
+
+do
+	local card = makeSetCard(112)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 20)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = ""
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[LNG]  " .. d.langSection end)
+
+	local langBar = Instance.new("ScrollingFrame")
+	langBar.Size = UDim2.new(1, -16, 0, 74)
+	langBar.Position = UDim2.new(0, 8, 0, 30)
+	langBar.BackgroundTransparency = 1
+	langBar.BorderSizePixel = 0
+	langBar.ScrollBarThickness = 3
+	langBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	langBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+	langBar.ZIndex = 18
+	langBar.Parent = card
+
+	local lGrid = Instance.new("UIGridLayout")
+	lGrid.CellSize = UDim2.new(0, 124, 0, 26)
+	lGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	lGrid.Parent = langBar
+
+	for _, item in ipairs(LANGUAGES) do
+		local lb = Instance.new("TextButton")
+		lb.BackgroundColor3 = THEME.Pill
+		lb.Text = item.flag .. " " .. item.name
+		lb.TextColor3 = STATE.TextColor
+		lb.Font = STATE.Font
+		lb.TextSize = 11
+		lb.AutoButtonColor = false
+		lb.ZIndex = 19
+		lb.Parent = langBar
+		round(lb, 6)
+		local selStroke = border(lb, Color3.fromRGB(255, 255, 255), 2, 0.05)
+		selStroke.Enabled = (item.code == STATE.Lang)
+		trackText(lb, true)
+		onThemeChange(function(p) lb.BackgroundColor3 = p.Pill end)
+		table.insert(langButtons, { Code = item.code, Button = lb, SelectionStroke = selStroke })
+		trackConn(lb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			applyLanguage(item.code, item.name, false)
+		end))
+	end
+end
+
+local refreshGhostText = nil
+local refreshTrLbl = nil
+local transpFillRef = nil
+local function applyTransparency()
+	local tr = STATE.GhostMode and math.clamp(STATE.TransparencyVal + 0.32, 0.35, 0.85) or STATE.TransparencyVal
+	mainFrame.BackgroundTransparency = tr
+	settingsFrame.BackgroundTransparency = tr
+	sidebar.BackgroundTransparency = tr
+	topBar.BackgroundTransparency = tr
+	setTop.BackgroundTransparency = tr
+end
+
+do
+	local card = makeSetCard(96)
+	local tBtn = Instance.new("TextButton")
+	tBtn.Size = UDim2.new(1, -16, 0, 30)
+	tBtn.Position = UDim2.new(0, 8, 0, 6)
+	tBtn.BackgroundColor3 = STATE.ToggleColor
+	tBtn.Text = ""
+	tBtn.TextColor3 = Color3.new(1, 1, 1)
+	tBtn.Font = STATE.Font
+	tBtn.TextSize = 12
+	tBtn.ZIndex = 19
+	tBtn.Parent = card
+	round(tBtn, 6)
+	trackText(tBtn, true)
+	table.insert(toggleFills, tBtn)
+
+	refreshGhostText = function()
+		local dict = getDict(STATE.Lang)
+		tBtn.Text = (STATE.GhostMode and "[ON]  " or "[OFF] ") .. dict.ghostToggle
+	end
+	onLangChange(refreshGhostText)
+
+	trackConn(tBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(toggleSound, "toggle")
+		STATE.GhostMode = not STATE.GhostMode
+		refreshGhostText()
+		applyTransparency()
+		showInfoToast(fmtToast(STATE.GhostMode and "toastGhostOn" or "toastGhostOff"))
+	end))
+
+	local trLbl = Instance.new("TextLabel")
+	trLbl.Size = UDim2.new(1, -16, 0, 16)
+	trLbl.Position = UDim2.new(0, 10, 0, 40)
+	trLbl.BackgroundTransparency = 1
+	trLbl.TextColor3 = THEME.Muted
+	trLbl.Font = STATE.Font
+	trLbl.TextSize = 11
+	trLbl.TextXAlignment = Enum.TextXAlignment.Left
+	trLbl.ZIndex = 18
+	trLbl.Parent = card
+	trackText(trLbl, false)
+
+	refreshTrLbl = function()
+		local dict = getDict(STATE.Lang)
+		trLbl.Text = dict.transpLabel .. ": " .. string.format("%.2f", STATE.TransparencyVal)
+	end
+	onLangChange(refreshTrLbl)
+
+	local bar = Instance.new("Frame")
+	bar.Size = UDim2.new(1, -20, 0, 10)
+	bar.Position = UDim2.new(0, 10, 0, 66)
+	bar.BackgroundColor3 = THEME.TopBg
+	bar.ZIndex = 18
+	bar.Parent = card
+	round(bar, 5)
+	onThemeChange(function(p) bar.BackgroundColor3 = p.TopBg end)
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.new(STATE.TransparencyVal / 0.75, 0, 1, 0)
+	fill.BackgroundColor3 = STATE.SliderColor
+	fill.ZIndex = 19
+	fill.Parent = bar
+	round(fill, 5)
+	table.insert(sliderFills, fill)
+	transpFillRef = fill
+
+	local draggingTr = false
+	local function setTrFromX(px)
+		local rel = math.clamp((px - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+		STATE.TransparencyVal = rel * 0.75
+		fill.Size = UDim2.new(rel, 0, 1, 0)
+		refreshTrLbl()
+		applyTransparency()
+	end
+
+	trackConn(bar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			draggingTr = true
+			setTrFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if draggingTr then
+				draggingTr = false
+				showInfoToast(fmtToast("toastTransp", STATE.TransparencyVal))
+			end
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if draggingTr and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			setTrFromX(inp.Position.X)
+		end
+	end))
+end
+
+local waitingForKey = false
+local keyBindBtn = nil
+local keyBindSub = nil
+
+do
+	local card = makeSetCard(68)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0.62, -10, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 8)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+
+	keyBindSub = Instance.new("TextLabel")
+	keyBindSub.Size = UDim2.new(0.62, -10, 0, 18)
+	keyBindSub.Position = UDim2.new(0, 10, 0, 32)
+	keyBindSub.BackgroundTransparency = 1
+	keyBindSub.TextColor3 = THEME.Muted
+	keyBindSub.Font = STATE.Font
+	keyBindSub.TextSize = 10
+	keyBindSub.TextXAlignment = Enum.TextXAlignment.Left
+	keyBindSub.ZIndex = 18
+	keyBindSub.Parent = card
+	trackText(keyBindSub, false)
+
+	keyBindBtn = Instance.new("TextButton")
+	keyBindBtn.Size = UDim2.new(0, 128, 0, 34)
+	keyBindBtn.Position = UDim2.new(1, -138, 0.5, -17)
+	keyBindBtn.BackgroundColor3 = THEME.Pill
+	keyBindBtn.Text = STATE.ToggleKey.Name
+	keyBindBtn.TextColor3 = STATE.TextColor
+	keyBindBtn.Font = STATE.Font
+	keyBindBtn.TextSize = 11
+	keyBindBtn.ZIndex = 19
+	keyBindBtn.Parent = card
+	round(keyBindBtn, 7)
+	trackText(keyBindBtn, true)
+	onThemeChange(function(p) keyBindBtn.BackgroundColor3 = p.Pill end)
+
+	onLangChange(function(d)
+		lbl.Text = "[KEY]  " .. d.keybindLabel
+		keyBindSub.Text = waitingForKey and d.keybindWaiting or d.keybindHint
+		if not waitingForKey then
+			keyBindBtn.Text = STATE.ToggleKey.Name
+		end
+	end)
+
+	trackConn(keyBindBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		local d = getDict(STATE.Lang)
+		waitingForKey = true
+		keyBindBtn.Text = "..."
+		keyBindSub.Text = d.keybindWaiting
+	end))
+end
+
+local refreshAnimLbl = nil
+local animFillRef = nil
+do
+	local card = makeSetCard(66)
+	local aLbl = Instance.new("TextLabel")
+	aLbl.Size = UDim2.new(1, -16, 0, 18)
+	aLbl.Position = UDim2.new(0, 10, 0, 6)
+	aLbl.BackgroundTransparency = 1
+	aLbl.TextColor3 = STATE.TextColor
+	aLbl.Font = STATE.Font
+	aLbl.TextSize = 11
+	aLbl.TextXAlignment = Enum.TextXAlignment.Left
+	aLbl.ZIndex = 18
+	aLbl.Parent = card
+	trackText(aLbl, true)
+
+	refreshAnimLbl = function()
+		local d = getDict(STATE.Lang)
+		aLbl.Text = "[SPD]  " .. d.animSpeedLabel .. " [" .. string.format("%.2fs", STATE.AnimDuration) .. "]"
+	end
+	onLangChange(refreshAnimLbl)
+
+	local aBar = Instance.new("Frame")
+	aBar.Size = UDim2.new(1, -20, 0, 10)
+	aBar.Position = UDim2.new(0, 10, 0, 38)
+	aBar.BackgroundColor3 = THEME.TopBg
+	aBar.ZIndex = 18
+	aBar.Parent = card
+	round(aBar, 5)
+	onThemeChange(function(p) aBar.BackgroundColor3 = p.TopBg end)
+
+	local minA, maxA = 0.25, 5.55
+	local aFill = Instance.new("Frame")
+	aFill.Size = UDim2.new((STATE.AnimDuration - minA) / (maxA - minA), 0, 1, 0)
+	aFill.BackgroundColor3 = STATE.SliderColor
+	aFill.ZIndex = 19
+	aFill.Parent = aBar
+	round(aFill, 5)
+	table.insert(sliderFills, aFill)
+	animFillRef = aFill
+
+	local draggingA = false
+	local function setAnimFromX(px)
+		local rel = math.clamp((px - aBar.AbsolutePosition.X) / aBar.AbsoluteSize.X, 0, 1)
+		local raw = minA + (maxA - minA) * rel
+		STATE.AnimDuration = math.floor(raw * 100 + 0.5) / 100
+		aFill.Size = UDim2.new(rel, 0, 1, 0)
+		refreshAnimLbl()
+	end
+
+	trackConn(aBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			draggingA = true
+			setAnimFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if draggingA then
+				draggingA = false
+				showInfoToast(fmtToast("toastAnimDur", STATE.AnimDuration))
+			end
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if draggingA and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			setAnimFromX(inp.Position.X)
+		end
+	end))
+end
+
+local function applyFont(f, fontName, silentToast)
+	STATE.Font = f
+	for _, obj in ipairs(allTextObjects) do
+		if obj and obj.Parent then
+			obj.Font = f
+		end
+	end
+	for _, entry in ipairs(activeToastEntries) do
+		if entry and entry.hdr then entry.hdr.Font = f end
+		if entry and entry.body then entry.body.Font = f end
+	end
+	if not silentToast then
+		showInfoToast(fmtToast("toastFont", fontName or tostring(f.Name)))
+	end
+end
+
+do
+	local card = makeSetCard(154)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[FNT]  " .. d.fontSection end)
+
+	local fGridHolder = Instance.new("Frame")
+	fGridHolder.Size = UDim2.new(1, -16, 0, 120)
+	fGridHolder.Position = UDim2.new(0, 8, 0, 28)
+	fGridHolder.BackgroundTransparency = 1
+	fGridHolder.ZIndex = 18
+	fGridHolder.Parent = card
+
+	local fGrid = Instance.new("UIGridLayout")
+	fGrid.CellSize = UDim2.new(0, 124, 0, 24)
+	fGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	fGrid.Parent = fGridHolder
+
+	for _, item in ipairs(FONTS_14) do
+		local fb = Instance.new("TextButton")
+		fb.BackgroundColor3 = THEME.Pill
+		fb.Text = item.name
+		fb.TextColor3 = STATE.TextColor
+		fb.Font = item.font
+		fb.TextSize = 11
+		fb.ZIndex = 19
+		fb.Parent = fGridHolder
+		round(fb, 6)
+		onThemeChange(function(p) fb.BackgroundColor3 = p.Pill end)
+		trackConn(fb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			applyFont(item.font, item.name, false)
+		end))
+	end
+end
+
+local function applyTextColor(col, colorName, silentToast)
+	STATE.TextColor = col
+	for _, obj in ipairs(primaryTextLabels) do
+		if obj and obj.Parent then
+			obj.TextColor3 = col
+		end
+	end
+	updateSelectedBorders()
+	if not silentToast then
+		showInfoToast(fmtToast("toastTextColor", colorName or "custom"))
+	end
+end
+
+do
+	local card = makeSetCard(74)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 0, 18)
+	lbl.Position = UDim2.new(0, 10, 0, 6)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = STATE.TextColor
+	lbl.Font = STATE.Font
+	lbl.TextSize = 12
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.ZIndex = 18
+	lbl.Parent = card
+	trackText(lbl, true)
+	onLangChange(function(d) lbl.Text = "[TXT]  " .. d.textColSection end)
+
+	local tGridHolder = Instance.new("Frame")
+	tGridHolder.Size = UDim2.new(1, -16, 0, 42)
+	tGridHolder.Position = UDim2.new(0, 8, 0, 26)
+	tGridHolder.BackgroundTransparency = 1
+	tGridHolder.ZIndex = 18
+	tGridHolder.Parent = card
+
+	local tGrid = Instance.new("UIGridLayout")
+	tGrid.CellSize = UDim2.new(0, 26, 0, 26)
+	tGrid.CellPadding = UDim2.new(0, 6, 0, 6)
+	tGrid.Parent = tGridHolder
+
+	for _, item in ipairs(TEXT_COLORS_12) do
+		local tb = Instance.new("TextButton")
+		tb.BackgroundColor3 = item.col
+		tb.Text = ""
+		tb.AutoButtonColor = false
+		tb.ZIndex = 19
+		tb.Parent = tGridHolder
+		round(tb, 6)
+		local whiteStroke = border(tb, Color3.fromRGB(255, 255, 255), 2.4, 0)
+		whiteStroke.Enabled = (item.col == STATE.TextColor)
+		table.insert(textColorSwatches, { Color = item.col, Parent = tb, SelectionStroke = whiteStroke })
+
+		trackConn(tb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			whiteStroke.Enabled = true
+			applyTextColor(item.col, item.name, false)
+		end))
+	end
+end
+
+local refreshNotifAnimButtons = nil
+local refreshNotifDurLbl = nil
+local refreshNotifHeightLbl = nil
+local refreshNotifMarginLbl = nil
+local refreshNotifSideButtons = nil
+local notifDurFillRef = nil
+local notifHeightFillRef = nil
+local notifMarginFillRef = nil
+do
+	local card = makeSetCard(348)
+
+	local hdr = Instance.new("TextLabel")
+	hdr.Size = UDim2.new(1, -16, 0, 18)
+	hdr.Position = UDim2.new(0, 10, 0, 6)
+	hdr.BackgroundTransparency = 1
+	hdr.TextColor3 = STATE.TextColor
+	hdr.Font = STATE.Font
+	hdr.TextSize = 11
+	hdr.TextXAlignment = Enum.TextXAlignment.Left
+	hdr.ZIndex = 18
+	hdr.Parent = card
+	trackText(hdr, true)
+
+	local wallLbl = Instance.new("TextLabel")
+	wallLbl.Size = UDim2.new(1, -16, 0, 15)
+	wallLbl.Position = UDim2.new(0, 10, 0, 26)
+	wallLbl.BackgroundTransparency = 1
+	wallLbl.TextColor3 = THEME.Muted
+	wallLbl.Font = STATE.Font
+	wallLbl.TextSize = 10
+	wallLbl.TextXAlignment = Enum.TextXAlignment.Left
+	wallLbl.ZIndex = 18
+	wallLbl.Parent = card
+	trackText(wallLbl, false)
+
+	local wallHolder = Instance.new("Frame")
+	wallHolder.Size = UDim2.new(1, -16, 0, 28)
+	wallHolder.Position = UDim2.new(0, 8, 0, 42)
+	wallHolder.BackgroundTransparency = 1
+	wallHolder.ZIndex = 18
+	wallHolder.Parent = card
+
+	local wallGrid = Instance.new("UIGridLayout")
+	wallGrid.CellSize = UDim2.new(0, 28, 0, 24)
+	wallGrid.CellPadding = UDim2.new(0, 6, 0, 4)
+	wallGrid.Parent = wallHolder
+
+	for _, wItem in ipairs(NOTIF_WALL_COLORS) do
+		local wb = Instance.new("TextButton")
+		wb.BackgroundColor3 = wItem.col
+		wb.Text = ""
+		wb.AutoButtonColor = false
+		wb.ZIndex = 19
+		wb.Parent = wallHolder
+		round(wb, 6)
+		local wStroke = border(wb, Color3.fromRGB(255, 255, 255), 2.2, 0)
+		wStroke.Enabled = (wItem.col == STATE.NotifBgColor)
+		table.insert(notifWallSwatches, { Color = wItem.col, Parent = wb, SelectionStroke = wStroke })
+
+		trackConn(wb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.NotifBgColor = wItem.col
+			applyNotifColorsToAll()
+			updateSelectedBorders()
+			showInfoToast(fmtToast("toastNotifWall", wItem.name))
+		end))
+	end
+
+	local txtLbl = Instance.new("TextLabel")
+	txtLbl.Size = UDim2.new(1, -16, 0, 15)
+	txtLbl.Position = UDim2.new(0, 10, 0, 72)
+	txtLbl.BackgroundTransparency = 1
+	txtLbl.TextColor3 = THEME.Muted
+	txtLbl.Font = STATE.Font
+	txtLbl.TextSize = 10
+	txtLbl.TextXAlignment = Enum.TextXAlignment.Left
+	txtLbl.ZIndex = 18
+	txtLbl.Parent = card
+	trackText(txtLbl, false)
+
+	local txtHolder = Instance.new("Frame")
+	txtHolder.Size = UDim2.new(1, -16, 0, 32)
+	txtHolder.Position = UDim2.new(0, 8, 0, 88)
+	txtHolder.BackgroundTransparency = 1
+	txtHolder.ZIndex = 18
+	txtHolder.Parent = card
+
+	local txtGrid = Instance.new("UIGridLayout")
+	txtGrid.CellSize = UDim2.new(0, 24, 0, 24)
+	txtGrid.CellPadding = UDim2.new(0, 5, 0, 4)
+	txtGrid.Parent = txtHolder
+
+	for _, tItem in ipairs(TEXT_COLORS_12) do
+		local nb = Instance.new("TextButton")
+		nb.BackgroundColor3 = tItem.col
+		nb.Text = ""
+		nb.AutoButtonColor = false
+		nb.ZIndex = 19
+		nb.Parent = txtHolder
+		round(nb, 6)
+		local nStroke = border(nb, Color3.fromRGB(255, 255, 255), 2.2, 0)
+		nStroke.Enabled = (tItem.col == STATE.NotifTextColor)
+		table.insert(notifTextSwatches, { Color = tItem.col, Parent = nb, SelectionStroke = nStroke })
+
+		trackConn(nb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.NotifTextColor = tItem.col
+			applyNotifColorsToAll()
+			updateSelectedBorders()
+			showInfoToast(fmtToast("toastNotifText", tItem.name))
+		end))
+	end
+
+	local durLbl = Instance.new("TextLabel")
+	durLbl.Size = UDim2.new(1, -16, 0, 15)
+	durLbl.Position = UDim2.new(0, 10, 0, 122)
+	durLbl.BackgroundTransparency = 1
+	durLbl.TextColor3 = THEME.Muted
+	durLbl.Font = STATE.Font
+	durLbl.TextSize = 10
+	durLbl.TextXAlignment = Enum.TextXAlignment.Left
+	durLbl.ZIndex = 18
+	durLbl.Parent = card
+	trackText(durLbl, false)
+
+	local minN, maxN = 0.01, 6.70
+	refreshNotifDurLbl = function()
+		local d = getDict(STATE.Lang)
+		durLbl.Text = d.notifDurLbl .. " [" .. string.format("%.2fs", STATE.NotifDuration) .. "]"
+	end
+	onLangChange(refreshNotifDurLbl)
+
+	local nBar = Instance.new("Frame")
+	nBar.Size = UDim2.new(1, -20, 0, 9)
+	nBar.Position = UDim2.new(0, 10, 0, 139)
+	nBar.BackgroundColor3 = THEME.TopBg
+	nBar.ZIndex = 18
+	nBar.Parent = card
+	round(nBar, 5)
+	onThemeChange(function(p) nBar.BackgroundColor3 = p.TopBg end)
+
+	local nFill = Instance.new("Frame")
+	nFill.Size = UDim2.new(math.clamp((STATE.NotifDuration - minN) / (maxN - minN), 0, 1), 0, 1, 0)
+	nFill.BackgroundColor3 = STATE.SliderColor
+	nFill.ZIndex = 19
+	nFill.Parent = nBar
+	round(nFill, 5)
+	table.insert(sliderFills, nFill)
+	notifDurFillRef = nFill
+
+	local draggingN = false
+	local function setNotifDurFromX(px)
+		local rel = math.clamp((px - nBar.AbsolutePosition.X) / nBar.AbsoluteSize.X, 0, 1)
+		local raw = minN + (maxN - minN) * rel
+		STATE.NotifDuration = math.clamp(math.floor(raw * 100 + 0.5) / 100, minN, maxN)
+		nFill.Size = UDim2.new((STATE.NotifDuration - minN) / (maxN - minN), 0, 1, 0)
+		refreshNotifDurLbl()
+	end
+
+	trackConn(nBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			draggingN = true
+			setNotifDurFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if draggingN then
+				draggingN = false
+				showInfoToast(fmtToast("toastNotifDur", STATE.NotifDuration))
+			end
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if draggingN and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			setNotifDurFromX(inp.Position.X)
+		end
+	end))
+
+	local hLbl = Instance.new("TextLabel")
+	hLbl.Size = UDim2.new(1, -16, 0, 15)
+	hLbl.Position = UDim2.new(0, 10, 0, 152)
+	hLbl.BackgroundTransparency = 1
+	hLbl.TextColor3 = THEME.Muted
+	hLbl.Font = STATE.Font
+	hLbl.TextSize = 10
+	hLbl.TextXAlignment = Enum.TextXAlignment.Left
+	hLbl.ZIndex = 18
+	hLbl.Parent = card
+	trackText(hLbl, false)
+
+	local minH, maxH = 48, 160
+	refreshNotifHeightLbl = function()
+		local d = getDict(STATE.Lang)
+		hLbl.Text = d.notifHeightLbl .. " [" .. tostring(math.floor(STATE.NotifHeight)) .. "px]"
+	end
+	onLangChange(refreshNotifHeightLbl)
+
+	local hBar = Instance.new("Frame")
+	hBar.Size = UDim2.new(1, -20, 0, 9)
+	hBar.Position = UDim2.new(0, 10, 0, 169)
+	hBar.BackgroundColor3 = THEME.TopBg
+	hBar.ZIndex = 18
+	hBar.Parent = card
+	round(hBar, 5)
+	onThemeChange(function(p) hBar.BackgroundColor3 = p.TopBg end)
+
+	local hFill = Instance.new("Frame")
+	hFill.Size = UDim2.new(math.clamp((STATE.NotifHeight - minH) / (maxH - minH), 0, 1), 0, 1, 0)
+	hFill.BackgroundColor3 = STATE.SliderColor
+	hFill.ZIndex = 19
+	hFill.Parent = hBar
+	round(hFill, 5)
+	table.insert(sliderFills, hFill)
+	notifHeightFillRef = hFill
+
+	local draggingH = false
+	local function setNotifHeightFromX(px)
+		local rel = math.clamp((px - hBar.AbsolutePosition.X) / hBar.AbsoluteSize.X, 0, 1)
+		STATE.NotifHeight = math.floor(minH + (maxH - minH) * rel + 0.5)
+		hFill.Size = UDim2.new((STATE.NotifHeight - minH) / (maxH - minH), 0, 1, 0)
+		refreshNotifHeightLbl()
+		reflowActiveToasts(false)
+	end
+
+	trackConn(hBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			draggingH = true
+			setNotifHeightFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if draggingH then
+				draggingH = false
+				showInfoToast(fmtToast("toastNotifHeight", STATE.NotifHeight))
+			end
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if draggingH and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			setNotifHeightFromX(inp.Position.X)
+		end
+	end))
+
+	local mLbl = Instance.new("TextLabel")
+	mLbl.Size = UDim2.new(1, -16, 0, 15)
+	mLbl.Position = UDim2.new(0, 10, 0, 182)
+	mLbl.BackgroundTransparency = 1
+	mLbl.TextColor3 = THEME.Muted
+	mLbl.Font = STATE.Font
+	mLbl.TextSize = 10
+	mLbl.TextXAlignment = Enum.TextXAlignment.Left
+	mLbl.ZIndex = 18
+	mLbl.Parent = card
+	trackText(mLbl, false)
+
+	local minM, maxM = 0, 180
+	refreshNotifMarginLbl = function()
+		local d = getDict(STATE.Lang)
+		mLbl.Text = d.notifMarginLbl .. " [" .. tostring(math.floor(STATE.NotifEdgeMargin)) .. "px]"
+	end
+	onLangChange(refreshNotifMarginLbl)
+
+	local mBar = Instance.new("Frame")
+	mBar.Size = UDim2.new(1, -20, 0, 9)
+	mBar.Position = UDim2.new(0, 10, 0, 199)
+	mBar.BackgroundColor3 = THEME.TopBg
+	mBar.ZIndex = 18
+	mBar.Parent = card
+	round(mBar, 5)
+	onThemeChange(function(p) mBar.BackgroundColor3 = p.TopBg end)
+
+	local mFill = Instance.new("Frame")
+	mFill.Size = UDim2.new(math.clamp((STATE.NotifEdgeMargin - minM) / (maxM - minM), 0, 1), 0, 1, 0)
+	mFill.BackgroundColor3 = STATE.SliderColor
+	mFill.ZIndex = 19
+	mFill.Parent = mBar
+	round(mFill, 5)
+	table.insert(sliderFills, mFill)
+	notifMarginFillRef = mFill
+
+	local draggingM = false
+	local function setNotifMarginFromX(px)
+		local rel = math.clamp((px - mBar.AbsolutePosition.X) / mBar.AbsoluteSize.X, 0, 1)
+		STATE.NotifEdgeMargin = math.floor(minM + (maxM - minM) * rel + 0.5)
+		mFill.Size = UDim2.new((STATE.NotifEdgeMargin - minM) / (maxM - minM), 0, 1, 0)
+		refreshNotifMarginLbl()
+		reflowActiveToasts(false)
+	end
+
+	trackConn(mBar.InputBegan:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			draggingM = true
+			setNotifMarginFromX(inp.Position.X)
+		end
+	end))
+	trackConn(UserInputService.InputEnded:Connect(function(inp)
+		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if draggingM then
+				draggingM = false
+				showInfoToast(fmtToast("toastNotifMargin", STATE.NotifEdgeMargin))
+			end
+		end
+	end))
+	trackConn(UserInputService.InputChanged:Connect(function(inp)
+		if draggingM and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
+			setNotifMarginFromX(inp.Position.X)
+		end
+	end))
+
+	local bRight = Instance.new("TextButton")
+	bRight.Size = UDim2.new(0.23, 0, 0, 24)
+	bRight.Position = UDim2.new(0.015, 0, 0, 214)
+	bRight.Font = STATE.Font
+	bRight.TextSize = 9
+	bRight.AutoButtonColor = false
+	bRight.ZIndex = 19
+	bRight.Parent = card
+	round(bRight, 6)
+	trackText(bRight, true)
+
+	local bLeft = Instance.new("TextButton")
+	bLeft.Size = UDim2.new(0.23, 0, 0, 24)
+	bLeft.Position = UDim2.new(0.262, 0, 0, 214)
+	bLeft.Font = STATE.Font
+	bLeft.TextSize = 9
+	bLeft.AutoButtonColor = false
+	bLeft.ZIndex = 19
+	bLeft.Parent = card
+	round(bLeft, 6)
+	trackText(bLeft, true)
+
+	local bBottom = Instance.new("TextButton")
+	bBottom.Size = UDim2.new(0.23, 0, 0, 24)
+	bBottom.Position = UDim2.new(0.509, 0, 0, 214)
+	bBottom.Font = STATE.Font
+	bBottom.TextSize = 9
+	bBottom.AutoButtonColor = false
+	bBottom.ZIndex = 19
+	bBottom.Parent = card
+	round(bBottom, 6)
+	trackText(bBottom, true)
+
+	local bTop = Instance.new("TextButton")
+	bTop.Size = UDim2.new(0.23, 0, 0, 24)
+	bTop.Position = UDim2.new(0.756, 0, 0, 214)
+	bTop.Font = STATE.Font
+	bTop.TextSize = 9
+	bTop.AutoButtonColor = false
+	bTop.ZIndex = 19
+	bTop.Parent = card
+	round(bTop, 6)
+	trackText(bTop, true)
+
+	refreshNotifSideButtons = function()
+		local d = getDict(STATE.Lang)
+		bRight.Text = d.sideRight
+		bLeft.Text = d.sideLeft
+		bBottom.Text = d.sideBottom
+		bTop.Text = d.sideTop
+
+		local isR = (STATE.NotifSideH == "Right")
+		local isL = (STATE.NotifSideH == "Left")
+		local isB = (STATE.NotifSideV == "Bottom")
+		local isT = (STATE.NotifSideV == "Top")
+
+		bRight.BackgroundColor3 = isR and STATE.Accent or THEME.Pill
+		bLeft.BackgroundColor3 = isL and STATE.Accent or THEME.Pill
+		bBottom.BackgroundColor3 = isB and STATE.Accent or THEME.Pill
+		bTop.BackgroundColor3 = isT and STATE.Accent or THEME.Pill
+	end
+	onThemeChange(refreshNotifSideButtons)
+
+	trackConn(bRight.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.NotifSideH = "Right"
+		refreshNotifSideButtons()
+		reflowActiveToasts(true)
+		showInfoToast(fmtToast("toastNotifSide", getDict(STATE.Lang).sideRight))
+	end))
+	trackConn(bLeft.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.NotifSideH = "Left"
+		refreshNotifSideButtons()
+		reflowActiveToasts(true)
+		showInfoToast(fmtToast("toastNotifSide", getDict(STATE.Lang).sideLeft))
+	end))
+	trackConn(bBottom.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.NotifSideV = "Bottom"
+		refreshNotifSideButtons()
+		reflowActiveToasts(true)
+		showInfoToast(fmtToast("toastNotifSide", getDict(STATE.Lang).sideBottom))
+	end))
+	trackConn(bTop.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		STATE.NotifSideV = "Top"
+		refreshNotifSideButtons()
+		reflowActiveToasts(true)
+		showInfoToast(fmtToast("toastNotifSide", getDict(STATE.Lang).sideTop))
+	end))
+
+	local animSubLbl = Instance.new("TextLabel")
+	animSubLbl.Size = UDim2.new(1, -16, 0, 15)
+	animSubLbl.Position = UDim2.new(0, 10, 0, 244)
+	animSubLbl.BackgroundTransparency = 1
+	animSubLbl.TextColor3 = THEME.Muted
+	animSubLbl.Font = STATE.Font
+	animSubLbl.TextSize = 10
+	animSubLbl.TextXAlignment = Enum.TextXAlignment.Left
+	animSubLbl.ZIndex = 18
+	animSubLbl.Parent = card
+	trackText(animSubLbl, false)
+
+	local notifAnimDefs = {
+		{ id = "SlideFade", key = "animSlideFade", x = 0.015, y = 262 },
+		{ id = "PopFade", key = "animPopFade", x = 0.505, y = 262 },
+		{ id = "DropFade", key = "animDropFade", x = 0.015, y = 290 },
+		{ id = "SoftFade", key = "animSoftFade", x = 0.505, y = 290 },
+	}
+
+	local notifAnimBtns = {}
+	refreshNotifAnimButtons = function()
+		for _, item in ipairs(notifAnimBtns) do
+			local active = (STATE.NotifAnimStyle == item.id)
+			item.btn.BackgroundColor3 = active and STATE.Accent or THEME.Pill
+			item.stroke.Enabled = active
+		end
+	end
+
+	for _, ad in ipairs(notifAnimDefs) do
+		local ab = Instance.new("TextButton")
+		ab.Size = UDim2.new(0.48, 0, 0, 24)
+		ab.Position = UDim2.new(ad.x, 0, 0, ad.y)
+		ab.BackgroundColor3 = THEME.Pill
+		ab.TextColor3 = STATE.TextColor
+		ab.Font = STATE.Font
+		ab.TextSize = 10
+		ab.AutoButtonColor = false
+		ab.ZIndex = 19
+		ab.Parent = card
+		round(ab, 6)
+		local st = border(ab, Color3.new(1, 1, 1), 1.6, 0.1)
+		st.Enabled = (STATE.NotifAnimStyle == ad.id)
+		trackText(ab, true)
+		trackConn(ab.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.NotifAnimStyle = ad.id
+			refreshNotifAnimButtons()
+			local d = getDict(STATE.Lang)
+			showInfoToast(fmtToast("toastNotifAnim", d[ad.key] or ad.id))
+		end))
+		table.insert(notifAnimBtns, { id = ad.id, key = ad.key, btn = ab, stroke = st })
+	end
+
+	onThemeChange(refreshNotifAnimButtons)
+
+	onLangChange(function(d)
+		hdr.Text = "[MSG]  " .. d.notifSection
+		wallLbl.Text = d.notifWallLbl
+		txtLbl.Text = d.notifTextLbl
+		animSubLbl.Text = d.notifAnimLbl
+		refreshNotifSideButtons()
+		for _, item in ipairs(notifAnimBtns) do
+			item.btn.Text = d[item.key] or item.key
+		end
+	end)
+end
+
+local refreshAllMuteBtns = nil
+do
+	local card = makeSetCard(112)
+
+	local sHdr = Instance.new("TextLabel")
+	sHdr.Size = UDim2.new(1, -16, 0, 18)
+	sHdr.Position = UDim2.new(0, 10, 0, 6)
+	sHdr.BackgroundTransparency = 1
+	sHdr.TextColor3 = STATE.TextColor
+	sHdr.Font = STATE.Font
+	sHdr.TextSize = 11
+	sHdr.TextXAlignment = Enum.TextXAlignment.Left
+	sHdr.ZIndex = 18
+	sHdr.Parent = card
+	trackText(sHdr, true)
+
+	local function makeMuteToggleBtn(xScale, yPos, wScale, keyName, getterFn, setterFn, muteKind)
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(wScale, 0, 0, 32)
+		b.Position = UDim2.new(xScale, 0, 0, yPos)
+		b.BackgroundColor3 = STATE.ToggleColor
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = STATE.Font
+		b.TextSize = 10
+		b.AutoButtonColor = false
+		b.ZIndex = 19
+		b.Parent = card
+		round(b, 6)
+		trackText(b, true)
+		table.insert(toggleFills, b)
+
+		local function refreshText()
+			local d = getDict(STATE.Lang)
+			local isMuted = getterFn()
+			b.Text = (isMuted and "[MUTE] " or "[SND] ") .. (d[keyName] or keyName)
+		end
+		onLangChange(refreshText)
+
+		trackConn(b.MouseButton1Click:Connect(function()
+			local nextVal = not getterFn()
+			setterFn(nextVal)
+			refreshAllMuteBtns()
+			if not nextVal then
+				playSoundSafe(toggleSound, "toggle")
+			end
+			local d = getDict(STATE.Lang)
+			local labelText = (d[keyName] or keyName) .. (nextVal and " [OFF]" or " [ON]")
+			showInfoToast(fmtToast("toastMute", labelText), nextVal and muteKind == "notif")
+		end))
+		return refreshText
+	end
+
+	local rNotif = makeMuteToggleBtn(0.015, 30, 0.48, "muteNotifLbl",
+		function() return STATE.MuteNotif or STATE.MuteAll end,
+		function(v) STATE.MuteNotif = v end,
+		"notif"
+	)
+	local rToggle = makeMuteToggleBtn(0.505, 30, 0.48, "muteToggleLbl",
+		function() return STATE.MuteToggle or STATE.MuteAll end,
+		function(v) STATE.MuteToggle = v end,
+		"toggle"
+	)
+	local rBtn = makeMuteToggleBtn(0.015, 68, 0.48, "muteBtnLbl",
+		function() return STATE.MuteButton or STATE.MuteAll end,
+		function(v) STATE.MuteButton = v end,
+		"button"
+	)
+	local rAll = makeMuteToggleBtn(0.505, 68, 0.48, "muteAllLbl",
+		function() return STATE.MuteAll end,
+		function(v)
+			STATE.MuteAll = v
+		end,
+		"all"
+	)
+
+	refreshAllMuteBtns = function()
+		rNotif()
+		rToggle()
+		rBtn()
+		rAll()
+	end
+
+	onLangChange(function(d)
+		sHdr.Text = "[SND]  " .. d.soundSection
+		refreshAllMuteBtns()
+	end)
+end
+
+local customSoundInputRef = nil
+local refreshCustomTargetBtns = nil
+do
+	local card = makeSetCard(114)
+
+	local cHdr = Instance.new("TextLabel")
+	cHdr.Size = UDim2.new(1, -16, 0, 18)
+	cHdr.Position = UDim2.new(0, 10, 0, 6)
+	cHdr.BackgroundTransparency = 1
+	cHdr.TextColor3 = STATE.TextColor
+	cHdr.Font = STATE.Font
+	cHdr.TextSize = 11
+	cHdr.TextXAlignment = Enum.TextXAlignment.Left
+	cHdr.ZIndex = 18
+	cHdr.Parent = card
+	trackText(cHdr, true)
+
+	local sndBox = Instance.new("TextBox")
+	sndBox.Size = UDim2.new(1, -104, 0, 30)
+	sndBox.Position = UDim2.new(0, 8, 0, 28)
+	sndBox.BackgroundColor3 = THEME.TopBg
+	sndBox.Text = ""
+	sndBox.TextColor3 = STATE.TextColor
+	sndBox.PlaceholderColor3 = THEME.Muted
+	sndBox.Font = STATE.Font
+	sndBox.TextSize = 10
+	sndBox.ClearTextOnFocus = false
+	sndBox.ZIndex = 19
+	sndBox.Parent = card
+	round(sndBox, 6)
+	trackText(sndBox, true)
+	onThemeChange(function(p) sndBox.BackgroundColor3 = p.TopBg end)
+	customSoundInputRef = sndBox
+
+	local applySndBtn = Instance.new("TextButton")
+	applySndBtn.Size = UDim2.new(0, 88, 0, 30)
+	applySndBtn.Position = UDim2.new(1, -96, 0, 28)
+	applySndBtn.BackgroundColor3 = STATE.Accent
+	applySndBtn.TextColor3 = Color3.fromRGB(16, 22, 16)
+	applySndBtn.Font = STATE.Font
+	applySndBtn.TextSize = 10
+	applySndBtn.AutoButtonColor = false
+	applySndBtn.ZIndex = 19
+	applySndBtn.Parent = card
+	round(applySndBtn, 6)
+	table.insert(accentFills, applySndBtn)
+
+	local targetDefs = {
+		{ field = "notif", key = "targetNotif", x = 0.015 },
+		{ field = "toggle", key = "targetToggle", x = 0.262 },
+		{ field = "button", key = "targetBtn", x = 0.509 },
+		{ field = "all", key = "targetAll", x = 0.756 },
+	}
+
+	local targetBtns = {}
+	refreshCustomTargetBtns = function()
+		local d = getDict(STATE.Lang)
+		for _, item in ipairs(targetBtns) do
+			local active = STATE.CustomSoundTargets[item.field] == true
+			item.btn.Text = (active and "[ON] " or "") .. (d[item.key] or item.key)
+			item.btn.BackgroundColor3 = active and STATE.Accent or THEME.Pill
+			item.stroke.Enabled = active
+		end
+	end
+	onThemeChange(refreshCustomTargetBtns)
+
+	for _, td in ipairs(targetDefs) do
+		local tb = Instance.new("TextButton")
+		tb.Size = UDim2.new(0.23, 0, 0, 30)
+		tb.Position = UDim2.new(td.x, 0, 0, 68)
+		tb.BackgroundColor3 = THEME.Pill
+		tb.TextColor3 = STATE.TextColor
+		tb.Font = STATE.Font
+		tb.TextSize = 9
+		tb.AutoButtonColor = false
+		tb.ZIndex = 19
+		tb.Parent = card
+		round(tb, 6)
+		local st = border(tb, Color3.new(1, 1, 1), 1.6, 0.1)
+		st.Enabled = STATE.CustomSoundTargets[td.field] == true
+		trackText(tb, true)
+		trackConn(tb.MouseButton1Click:Connect(function()
+			playSoundSafe(buttonSound, "button")
+			STATE.CustomSoundTargets[td.field] = not (STATE.CustomSoundTargets[td.field] == true)
+			refreshCustomTargetBtns()
+			local d = getDict(STATE.Lang)
+			local tLabel = (d[td.key] or td.key) .. (STATE.CustomSoundTargets[td.field] and " [ON]" or " [OFF]")
+			showInfoToast(fmtToast("toastTargetChanged", tLabel))
+		end))
+		table.insert(targetBtns, { field = td.field, key = td.key, btn = tb, stroke = st })
+	end
+
+	onLangChange(function(d)
+		cHdr.Text = "[ID]  " .. d.customSoundSection
+		sndBox.PlaceholderText = d.customSoundPlaceholder
+		applySndBtn.Text = d.customSoundApply
+		refreshCustomTargetBtns()
+	end)
+
+	trackConn(applySndBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		local normalized = normalizeAssetId(sndBox.Text)
+		STATE.CustomSoundId = normalized
+		sndBox.Text = normalized
+		if normalized ~= "" then
+			showInfoToast(fmtToast("toastCustomSoundSet", normalized))
+		else
+			showInfoToast(fmtToast("toastCustomSoundCleared"))
+		end
+	end))
+end
+
+local refreshAutoLoadBtn = nil
+do
+	local card = makeSetCard(114)
+
+	local svHdr = Instance.new("TextLabel")
+	svHdr.Size = UDim2.new(1, -16, 0, 18)
+	svHdr.Position = UDim2.new(0, 10, 0, 6)
+	svHdr.BackgroundTransparency = 1
+	svHdr.TextColor3 = STATE.TextColor
+	svHdr.Font = STATE.Font
+	svHdr.TextSize = 11
+	svHdr.TextXAlignment = Enum.TextXAlignment.Left
+	svHdr.ZIndex = 18
+	svHdr.Parent = card
+	trackText(svHdr, true)
+
+	local autoBtn = Instance.new("TextButton")
+	autoBtn.Size = UDim2.new(1, -16, 0, 28)
+	autoBtn.Position = UDim2.new(0, 8, 0, 26)
+	autoBtn.BackgroundColor3 = STATE.ToggleColor
+	autoBtn.TextColor3 = Color3.new(1, 1, 1)
+	autoBtn.Font = STATE.Font
+	autoBtn.TextSize = 10
+	autoBtn.AutoButtonColor = false
+	autoBtn.ZIndex = 19
+	autoBtn.Parent = card
+	round(autoBtn, 6)
+	trackText(autoBtn, true)
+	table.insert(toggleFills, autoBtn)
+
+	refreshAutoLoadBtn = function()
+		local d = getDict(STATE.Lang)
+		autoBtn.Text = (STATE.AutoLoadSaved and "[ON]  " or "[OFF] ") .. d.autoLoadToggle
+	end
+	onLangChange(refreshAutoLoadBtn)
+
+	trackConn(autoBtn.MouseButton1Click:Connect(function()
+		playSoundSafe(toggleSound, "toggle")
+		STATE.AutoLoadSaved = not STATE.AutoLoadSaved
+		if STATE.AutoLoadSaved and not env._EntVoidSavedConfig then
+			saveCurrentConfig(true)
+		end
+		refreshAutoLoadBtn()
+		showInfoToast(fmtToast(STATE.AutoLoadSaved and "toastAutoLoadOn" or "toastAutoLoadOff"))
+	end))
+
+	local b1Save = Instance.new("TextButton")
+	b1Save.Size = UDim2.new(0.48, 0, 0, 24)
+	b1Save.Position = UDim2.new(0.015, 0, 0, 58)
+	b1Save.BackgroundColor3 = THEME.Pill
+	b1Save.TextColor3 = STATE.TextColor
+	b1Save.Font = STATE.Font
+	b1Save.TextSize = 10
+	b1Save.ZIndex = 19
+	b1Save.Parent = card
+	round(b1Save, 6)
+	trackText(b1Save, true)
+	onThemeChange(function(p) b1Save.BackgroundColor3 = p.Pill end)
+
+	local b2Run = Instance.new("TextButton")
+	b2Run.Size = UDim2.new(0.48, 0, 0, 24)
+	b2Run.Position = UDim2.new(0.505, 0, 0, 58)
+	b2Run.BackgroundColor3 = THEME.Pill
+	b2Run.TextColor3 = STATE.TextColor
+	b2Run.Font = STATE.Font
+	b2Run.TextSize = 10
+	b2Run.ZIndex = 19
+	b2Run.Parent = card
+	round(b2Run, 6)
+	trackText(b2Run, true)
+	onThemeChange(function(p) b2Run.BackgroundColor3 = p.Pill end)
+
+	local b3Del = Instance.new("TextButton")
+	b3Del.Size = UDim2.new(0.48, 0, 0, 24)
+	b3Del.Position = UDim2.new(0.015, 0, 0, 85)
+	b3Del.BackgroundColor3 = THEME.Pill
+	b3Del.TextColor3 = STATE.TextColor
+	b3Del.Font = STATE.Font
+	b3Del.TextSize = 10
+	b3Del.ZIndex = 19
+	b3Del.Parent = card
+	round(b3Del, 6)
+	trackText(b3Del, true)
+	onThemeChange(function(p) b3Del.BackgroundColor3 = p.Pill end)
+
+	local b4Restore = Instance.new("TextButton")
+	b4Restore.Size = UDim2.new(0.48, 0, 0, 24)
+	b4Restore.Position = UDim2.new(0.505, 0, 0, 85)
+	b4Restore.BackgroundColor3 = THEME.Pill
+	b4Restore.TextColor3 = STATE.TextColor
+	b4Restore.Font = STATE.Font
+	b4Restore.TextSize = 10
+	b4Restore.ZIndex = 19
+	b4Restore.Parent = card
+	round(b4Restore, 6)
+	trackText(b4Restore, true)
+	onThemeChange(function(p) b4Restore.BackgroundColor3 = p.Pill end)
+
+	onLangChange(function(d)
+		svHdr.Text = "[SAV]  " .. d.saveSection
+		b1Save.Text = d.btnSaveCfg
+		b2Run.Text = d.btnRunCfg
+		b3Del.Text = d.btnDelCfg
+		b4Restore.Text = d.btnRestoreCfg
+	end)
+
+	trackConn(b1Save.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		saveCurrentConfig(false)
+	end))
+
+	trackConn(b2Run.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		if env._EntVoidSavedConfig then
+			applyConfigData(env._EntVoidSavedConfig, false)
+		else
+			showInfoToast(fmtToast("toastCfgNoSave"))
+		end
+	end))
+
+	trackConn(b3Del.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		if env._EntVoidSavedConfig then
+			env._EntVoidDeletedConfig = {
+				data = env._EntVoidSavedConfig,
+				deletedAt = os.clock(),
+			}
+			env._EntVoidSavedConfig = nil
+			showInfoToast(fmtToast("toastCfgDeleted"))
+		else
+			showInfoToast(fmtToast("toastCfgNoSave"))
+		end
+	end))
+
+	trackConn(b4Restore.MouseButton1Click:Connect(function()
+		playSoundSafe(buttonSound, "button")
+		local delEntry = env._EntVoidDeletedConfig
+		if delEntry and type(delEntry.data) == "table" and (os.clock() - (delEntry.deletedAt or 0)) <= 600 then
+			env._EntVoidSavedConfig = delEntry.data
+			env._EntVoidDeletedConfig = nil
+			applyConfigData(env._EntVoidSavedConfig, true)
+			showInfoToast(fmtToast("toastCfgRestored"))
+		else
+			showInfoToast(fmtToast("toastCfgExpired"))
+		end
+	end))
+end
+
+local unloadCard = makeSetCard(54)
+local unloadBtn = Instance.new("TextButton")
+unloadBtn.Size = UDim2.new(1, -16, 0, 34)
+unloadBtn.Position = UDim2.new(0, 8, 0.5, -17)
+unloadBtn.BackgroundColor3 = Color3.fromRGB(185, 42, 52)
+unloadBtn.TextColor3 = Color3.new(1, 1, 1)
+unloadBtn.Font = STATE.Font
+unloadBtn.TextSize = 12
+unloadBtn.ZIndex = 19
+unloadBtn.Parent = unloadCard
+round(unloadBtn, 7)
+trackText(unloadBtn, false)
+onLangChange(function(d)
+	unloadBtn.Text = "[X]  " .. d.unloadBtn
+end)
+
+syncAllSettingsUIFromState = function()
+	applyLanguage(STATE.Lang, nil, true)
+	applyFinalAccent(STATE.Accent, nil, true)
+	applySliderColor(STATE.SliderColor, nil, true)
+	applyToggleColor(STATE.ToggleColor, nil, true)
+	applyTextColor(STATE.TextColor, nil, true)
+	applyFont(STATE.Font, nil, true)
+	applyEntVoidShape()
+	applyTransparency()
+	if refreshClockStyleButtons then refreshClockStyleButtons() end
+	if clockDisplayLabel and clockDisplayLabel.Parent then
+		clockDisplayLabel.TextColor3 = STATE.ClockColor
+	end
+	if refreshBlurBtn then refreshBlurBtn() end
+	if nickInputRef then nickInputRef.Text = STATE.CustomNick end
+	if refreshGhostText then refreshGhostText() end
+	if refreshTrLbl then refreshTrLbl() end
+	if transpFillRef then transpFillRef.Size = UDim2.new(math.clamp(STATE.TransparencyVal / 0.75, 0, 1), 0, 1, 0) end
+	if keyBindBtn then keyBindBtn.Text = STATE.ToggleKey.Name end
+	if refreshAnimLbl then refreshAnimLbl() end
+	if animFillRef then animFillRef.Size = UDim2.new(math.clamp((STATE.AnimDuration - 0.25) / (5.55 - 0.25), 0, 1), 0, 1, 0) end
+	if refreshNotifDurLbl then refreshNotifDurLbl() end
+	if notifDurFillRef then notifDurFillRef.Size = UDim2.new(math.clamp((STATE.NotifDuration - 0.01) / (6.70 - 0.01), 0, 1), 0, 1, 0) end
+	if refreshNotifHeightLbl then refreshNotifHeightLbl() end
+	if notifHeightFillRef then notifHeightFillRef.Size = UDim2.new(math.clamp((STATE.NotifHeight - 48) / (160 - 48), 0, 1), 0, 1, 0) end
+	if refreshNotifMarginLbl then refreshNotifMarginLbl() end
+	if notifMarginFillRef then notifMarginFillRef.Size = UDim2.new(math.clamp(STATE.NotifEdgeMargin / 180, 0, 1), 0, 1, 0) end
+	if refreshNotifSideButtons then refreshNotifSideButtons() end
+	if refreshNotifAnimButtons then refreshNotifAnimButtons() end
+	if refreshAllMuteBtns then refreshAllMuteBtns() end
+	if customSoundInputRef then customSoundInputRef.Text = STATE.CustomSoundId end
+	if refreshCustomTargetBtns then refreshCustomTargetBtns() end
+	if refreshAutoLoadBtn then refreshAutoLoadBtn() end
+	if syncRmbEditorUI then syncRmbEditorUI() end
+	applyNotifColorsToAll()
+	reflowActiveToasts(false)
+	updateSelectedBorders()
+end
+
+local function setPanelOpenState(open)
+	if STATE.Unloaded then
+		return
+	end
+	if open then
+		STATE.IsOpen = true
+		STATE.MiniBadgeMode = false
+		entVoidMini.Visible = false
+		rmbPopup.Visible = false
+		mainFrame.Visible = true
+		mainFrame.Size = UDim2.new(0, 20, 0, 20)
+		mainFrame.Position = UDim2.new(0.5, -10, 0.5, -10)
+		mainFrame.BackgroundTransparency = 1
+		local targetSz = STATE.IsMaximized and UDim2.new(0.94, 0, 0.9, 0) or defaultSize
+		local targetPos = STATE.IsMaximized and UDim2.new(0.03, 0, 0.05, 0) or defaultPos
+		ease(mainFrame, { Size = targetSz, Position = targetPos, BackgroundTransparency = STATE.TransparencyVal }, STATE.AnimDuration)
+		showInfoToast(fmtToast("toastPanelOpened"))
+	else
+		STATE.IsOpen = false
+		STATE.MiniBadgeMode = false
+		entVoidMini.Visible = false
+		settingsFrame.Visible = false
+		rmbPopup.Visible = false
+		STATE.ShowcaseOpen = false
+		showcaseWindow.Visible = false
+		draggingCam = false
+		local cPos = UDim2.new(
+			mainFrame.Position.X.Scale,
+			mainFrame.Position.X.Offset + mainFrame.Size.X.Offset * 0.5,
+			mainFrame.Position.Y.Scale,
+			mainFrame.Position.Y.Offset + mainFrame.Size.Y.Offset * 0.5
+		)
+		ease(mainFrame, { Size = UDim2.new(0, 12, 0, 12), Position = cPos, BackgroundTransparency = 1 }, STATE.AnimDuration)
+		task.delay(STATE.AnimDuration + 0.02, function()
+			if not STATE.IsOpen and not STATE.Unloaded then
+				mainFrame.Visible = false
+				showInfoToast(fmtToast("toastPanelClosed", STATE.ToggleKey.Name))
+			end
+		end)
+	end
+end
+
+trackConn(settingsBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	settingsFrame.Visible = not settingsFrame.Visible
+	if settingsFrame.Visible then
+		settingsFrame.Size = UDim2.new(0, defaultSetSize.X.Offset, 0, mainFrame.AbsoluteSize.Y)
+		settingsFrame.Position = UDim2.new(
+			mainFrame.Position.X.Scale,
+			mainFrame.Position.X.Offset + mainFrame.AbsoluteSize.X + 12,
+			mainFrame.Position.Y.Scale,
+			mainFrame.Position.Y.Offset
+		)
+	end
+end))
+
+trackConn(setClose.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	settingsFrame.Visible = false
+end))
+
+trackConn(minBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	STATE.MiniBadgeMode = true
+	STATE.IsOpen = false
+	mainFrame.Visible = false
+	settingsFrame.Visible = false
+	rmbPopup.Visible = false
+	STATE.ShowcaseOpen = false
+	showcaseWindow.Visible = false
+	draggingCam = false
+	applyEntVoidShape()
+	entVoidMini.Visible = true
+	showInfoToast(fmtToast("toastMiniOn"))
+end))
+
+trackConn(entVoidMini.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	STATE.MiniBadgeMode = false
+	entVoidMini.Visible = false
+	setPanelOpenState(true)
+	showInfoToast(fmtToast("toastMiniOff"))
+end))
+
+trackConn(maxBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	STATE.IsMaximized = not STATE.IsMaximized
+	if STATE.IsMaximized then
+		ease(mainFrame, { Size = UDim2.new(0.94, 0, 0.9, 0), Position = UDim2.new(0.03, 0, 0.05, 0) }, STATE.AnimDuration)
+		showInfoToast(fmtToast("toastMaxOn"))
+	else
+		ease(mainFrame, { Size = defaultSize, Position = defaultPos }, STATE.AnimDuration)
+		showInfoToast(fmtToast("toastMaxOff"))
+	end
+end))
+
+trackConn(closeBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	setPanelOpenState(false)
+end))
+
+trackConn(sideProfile.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	if not STATE.ShowcaseOpen then
+		STATE.ShowcaseOpen = true
+		STATE.MiniBadgeMode = false
+		draggingCam = false
+		settingsFrame.Visible = false
+		rmbPopup.Visible = false
+		entVoidMini.Visible = false
+		buildStandingSkinRig()
+		showcaseWindow.Visible = true
+		showInfoToast(fmtToast("toastShowcaseOpen"))
+	end
+end))
+
+trackConn(showCloseBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	STATE.ShowcaseOpen = false
+	draggingCam = false
+	showcaseWindow.Visible = false
+	showInfoToast(fmtToast("toastShowcaseClose"))
+end))
+
+trackConn(unloadBtn.MouseButton1Click:Connect(function()
+	playSoundSafe(buttonSound, "button")
+	if typeof(env._EntelnalVoidCleanup) == "function" then
+		pcall(env._EntelnalVoidCleanup)
+	end
+end))
+
+local function makeDraggable(dragBar, targetFrame, blockWhenMax)
+	local dragging = false
+	local dragStart = Vector2.zero
+	local startPos = UDim2.new()
+
+	trackConn(dragBar.InputBegan:Connect(function(input)
+		if STATE.Unloaded then
+			return
+		end
+		if blockWhenMax and STATE.IsMaximized then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = Vector2.new(input.Position.X, input.Position.Y)
+			startPos = targetFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end))
+
+	trackConn(UserInputService.InputChanged:Connect(function(input)
+		if STATE.Unloaded or not dragging then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local delta = Vector2.new(input.Position.X, input.Position.Y) - dragStart
+			targetFrame.Position = UDim2.new(
+				startPos.X.Scale,
+				startPos.X.Offset + delta.X,
+				startPos.Y.Scale,
+				startPos.Y.Offset + delta.Y
+			)
+		end
+	end))
+end
+
+makeDraggable(topBar, mainFrame, true)
+makeDraggable(setTop, settingsFrame, false)
+makeDraggable(entVoidMini, entVoidMini, false)
+makeDraggable(showcaseWindow, showcaseWindow, false)
+
+local resizing = false
+local resizeStart = Vector2.zero
+local startSize = Vector2.zero
+
+trackConn(resizeHandle.InputBegan:Connect(function(input)
+	if STATE.Unloaded or STATE.IsMaximized then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		resizing = true
+		resizeStart = Vector2.new(input.Position.X, input.Position.Y)
+		startSize = Vector2.new(mainFrame.AbsoluteSize.X, mainFrame.AbsoluteSize.Y)
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				resizing = false
+			end
+		end)
+	end
+end))
+
+trackConn(UserInputService.InputChanged:Connect(function(input)
+	if STATE.Unloaded or not resizing then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - resizeStart
+		local newW = math.clamp(startSize.X + delta.X, 460, 1100)
+		local newH = math.clamp(startSize.Y + delta.Y, 310, 820)
+		mainFrame.Size = UDim2.new(0, newW, 0, newH)
+		defaultSize = mainFrame.Size
+	end
+end))
+
+trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if STATE.Unloaded then
+		return
+	end
+	if waitingForKey then
+		if input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode ~= Enum.KeyCode.Unknown then
+			STATE.ToggleKey = input.KeyCode
+			waitingForKey = false
+			keyBindBtn.Text = input.KeyCode.Name
+			keyBindSub.Text = getDict(STATE.Lang).keybindHint
+			showInfoToast(fmtToast("toastKeySet", input.KeyCode.Name))
+		end
+		return
+	end
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == STATE.ToggleKey then
+		playSoundSafe(buttonSound, "button")
+		if STATE.MiniBadgeMode then
+			STATE.MiniBadgeMode = false
+			entVoidMini.Visible = false
+			setPanelOpenState(true)
+			showInfoToast(fmtToast("toastMiniOff"))
+		else
+			setPanelOpenState(not STATE.IsOpen)
+		end
+	end
+end))
+
+local function makeBootLetter(char, font, textCol, strokeCol)
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(0, 26, 0, 52)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = char
+	lbl.TextColor3 = textCol or Color3.new(1, 1, 1)
+	lbl.Font = font or Enum.Font.GothamBlack
+	lbl.TextSize = 36
+	lbl.ZIndex = 148
+	lbl.Parent = assembledRow
+
+	local st = Instance.new("UIStroke")
+	st.Color = strokeCol or Color3.fromRGB(15, 15, 20)
+	st.Thickness = 2.4
+	st.Parent = lbl
+
+	return lbl
+end
+
+local function makeBootSpace(width)
+	local sp = Instance.new("Frame")
+	sp.Size = UDim2.new(0, width or 14, 0, 52)
+	sp.BackgroundTransparency = 1
+	sp.Parent = assembledRow
+	return sp
+end
+
+local function runBootAnimation()
+	local fullTitle = "ENTELNAL VOID"
+	local hopFont = Enum.Font.FredokaOne
+	local colorFont = Enum.Font.GothamBlack
+
+	for i = 1, #fullTitle do
+		local ch = string.sub(fullTitle, i, i)
+		if ch == " " then
+			makeBootSpace(18)
+		else
+			local node = makeBootLetter(ch, hopFont, Color3.fromRGB(255, 255, 255), Color3.fromRGB(20, 20, 28))
+			table.insert(digitHopNodes, node)
+			table.insert(letterColorNodes, node)
+		end
+	end
+
+	local rowLayout = Instance.new("UIListLayout")
+	rowLayout.FillDirection = Enum.FillDirection.Horizontal
+	rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	rowLayout.Padding = UDim.new(0, 2)
+	rowLayout.Parent = assembledRow
+
+	task.wait(0.85)
+
+	for _, node in ipairs(letterColorNodes) do
+		if node and node.Parent then
+			node.Font = colorFont
+		end
+	end
+
+	redProgressBg.Visible = true
+	pctStageLabel.Visible = true
+
+	local stages = {
+		{ pct = 25, text = "25% — laduje interfejs..." },
+		{ pct = 50, text = "50% — buduje ustawienia..." },
+		{ pct = 75, text = "75% — przygotowuje podglad 3D..." },
+		{ pct = 100, text = "100% — gotowe!" },
+	}
+
+	for _, st in ipairs(stages) do
+		if STATE.Unloaded then
+			return
+		end
+		pctStageLabel.Text = st.text
+		ease(redProgressFill, { Size = UDim2.new(st.pct / 100, 0, 1, 0) }, 0.28)
+		task.wait(0.34)
+	end
+
+	if STATE.Unloaded then
+		return
+	end
+
+	launchedBannerLabel.Text = "ENTELNAL VOID LAUNCHED!"
+	launchedBannerLabel.Visible = true
+	task.wait(0.55)
+
+	table.clear(digitHopNodes)
+	table.clear(letterColorNodes)
+
+	if bootLayer and bootLayer.Parent then
+		bootLayer:Destroy()
+	end
+
+	if STATE.Unloaded then
+		return
+	end
+
+	if STATE.AutoLoadSaved and env._EntVoidSavedConfig then
+		applyConfigData(env._EntVoidSavedConfig, true)
+	end
+
+	mainFrame.Visible = true
+	mainFrame.Size = UDim2.new(0, 24, 0, 24)
+	mainFrame.Position = UDim2.new(0.5, -12, 0.5, -12)
+	mainFrame.BackgroundTransparency = 1
+	ease(mainFrame, { Size = defaultSize, Position = defaultPos, BackgroundTransparency = STATE.TransparencyVal }, STATE.AnimDuration)
+	showInfoToast(fmtToast("toastReady"))
+end
+
+env._EntelnalVoidCleanup = function()
+	STATE.Unloaded = true
+	waitingForKey = false
+	draggingCam = false
+	clearAllToasts()
+	for _, conn in ipairs(connections) do
+		pcall(function()
+			conn:Disconnect()
+		end)
+	end
+	table.clear(connections)
+	if screenGui and screenGui.Parent then
+		screenGui:Destroy()
+	end
+end
+
+applyLanguage(STATE.Lang, nil, true)
+applyFinalAccent(STATE.Accent, nil, true)
+applySliderColor(STATE.SliderColor, nil, true)
+applyToggleColor(STATE.ToggleColor, nil, true)
+applyTextColor(STATE.TextColor, nil, true)
+applyFont(STATE.Font, nil, true)
+applyEntVoidShape()
+applyTransparency()
+
+task.spawn(runBootAnimation)
